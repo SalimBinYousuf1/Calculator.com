@@ -29,6 +29,9 @@ import java.util.Locale
 data class CalculatorUiState(
     val mode: CalculatorMode = CalculatorMode.BASIC,
     val angleMode: AngleMode = AngleMode.DEG,
+    val secondFunctionMode: Boolean = false,
+    val hasMemory: Boolean = false,
+    val memoryDisplayValue: String? = null,
     val displayValue: String = "0",
     val expressionText: String = "",
     val activeError: CalcError? = null,
@@ -57,6 +60,7 @@ class CalculatorViewModel(
     private var lastRepeatPostfix: PostfixOp? = null
     private var lastClearTapTimeMs: Long = 0L
     private var loadedStoredResult: BigDecimal? = null
+    private var memoryValue: BigDecimal? = null
 
     init {
         viewModelScope.launch {
@@ -99,6 +103,99 @@ class CalculatorViewModel(
         refreshDisplay(triggerFade = false)
         viewModelScope.launch {
             settingsStore.setAngleMode(next)
+        }
+    }
+
+    fun toggleSecondFunction() {
+        _uiState.update { it.copy(secondFunctionMode = !it.secondFunctionMode) }
+    }
+
+    fun onRandom() {
+        if (_uiState.value.activeError != null || _uiState.value.justEvaluated) {
+            clearAllInternal()
+        }
+        flushCurrentNumber()
+        val rawRand = kotlin.random.Random.nextDouble(0.0, 1.0)
+        val formattedRand = BigDecimal.valueOf(rawRand)
+            .setScale(10, java.math.RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
+        tokens.add(CalcToken.Number(formattedRand))
+        refreshDisplay(triggerFade = false)
+    }
+
+    fun onMemoryClear() {
+        memoryValue = null
+        _uiState.update { it.copy(hasMemory = false, memoryDisplayValue = null) }
+    }
+
+    fun onMemoryAdd() {
+        val current = currentEvaluatedValueOrNull() ?: return
+        val updated = (memoryValue ?: BigDecimal.ZERO).add(current, com.example.core.math.BigDecimalMath.MC_34)
+        updateMemory(updated)
+    }
+
+    fun onMemorySubtract() {
+        val current = currentEvaluatedValueOrNull() ?: return
+        val updated = (memoryValue ?: BigDecimal.ZERO).subtract(current, com.example.core.math.BigDecimalMath.MC_34)
+        updateMemory(updated)
+    }
+
+    fun onMemoryRecall() {
+        val mem = memoryValue ?: BigDecimal.ZERO
+        if (_uiState.value.activeError != null || _uiState.value.justEvaluated) {
+            clearAllInternal()
+        }
+        flushCurrentNumber()
+        val rawMem = mem.stripTrailingZeros().toPlainString()
+        if (mem.signum() < 0) {
+            tokens.add(CalcToken.UnaryMinus)
+            tokens.add(CalcToken.Number(rawMem.removePrefix("-")))
+        } else {
+            tokens.add(CalcToken.Number(rawMem))
+        }
+        refreshDisplay(triggerFade = false)
+    }
+
+    private fun updateMemory(value: BigDecimal) {
+        val normalized = if (value.compareTo(BigDecimal.ZERO) == 0) BigDecimal.ZERO else value.stripTrailingZeros()
+        memoryValue = normalized
+        val formatted = NumberFormatter.formatResult(
+            value = normalized,
+            precision = currentSettings.precision,
+            digitGrouping = currentSettings.digitGrouping
+        )
+        _uiState.update {
+            it.copy(
+                hasMemory = normalized.compareTo(BigDecimal.ZERO) != 0,
+                memoryDisplayValue = if (normalized.compareTo(BigDecimal.ZERO) != 0) formatted else null
+            )
+        }
+    }
+
+    private fun currentEvaluatedValueOrNull(): BigDecimal? {
+        if (_uiState.value.activeError != null) return null
+        if (_uiState.value.justEvaluated && lastResult != null) return lastResult
+        val previewTokens = tokens.toMutableList()
+        if (currentNumber.isNotEmpty() && currentNumber != "-") {
+            val cleaned = if (currentNumber.endsWith(".")) currentNumber.dropLast(1).ifEmpty { "0" } else currentNumber
+            previewTokens.add(CalcToken.Number(cleaned))
+        }
+        if (previewTokens.isEmpty()) return BigDecimal.ZERO
+        val sanitized = ExpressionEvaluator.sanitizeForGracefulEvaluation(
+            previewTokens.map { tok ->
+                if (tok is CalcToken.Number && tok.raw.endsWith(".")) {
+                    CalcToken.Number(tok.raw.dropLast(1).ifEmpty { "0" })
+                } else {
+                    tok
+                }
+            }
+        )
+        if (sanitized.isEmpty()) return null
+        return try {
+            ExpressionEvaluator.evaluate(sanitized, _uiState.value.angleMode).value
+        } catch (_: CalcException) {
+            null
         }
     }
 
@@ -675,7 +772,17 @@ class CalculatorViewModel(
     }
 
     private fun refreshDisplay(triggerFade: Boolean) {
-        if (_uiState.value.activeError != null) return
+        val memFormatted = memoryValue?.takeIf { it.compareTo(BigDecimal.ZERO) != 0 }?.let {
+            NumberFormatter.formatResult(
+                value = it,
+                precision = currentSettings.precision,
+                digitGrouping = currentSettings.digitGrouping
+            )
+        }
+        if (_uiState.value.activeError != null) {
+            _uiState.update { it.copy(memoryDisplayValue = memFormatted) }
+            return
+        }
         if (_uiState.value.justEvaluated && lastResult != null) {
             val formatted = NumberFormatter.formatResult(
                 value = lastResult!!,
@@ -685,7 +792,8 @@ class CalculatorViewModel(
             _uiState.update {
                 it.copy(
                     displayValue = formatted,
-                    expressionText = NumberFormatter.formatTokens(tokens, currentSettings.digitGrouping)
+                    expressionText = NumberFormatter.formatTokens(tokens, currentSettings.digitGrouping),
+                    memoryDisplayValue = memFormatted
                 )
             }
             return
@@ -751,6 +859,7 @@ class CalculatorViewModel(
             it.copy(
                 displayValue = mainDisplay,
                 expressionText = exprStr,
+                memoryDisplayValue = memFormatted,
                 underflowNotice = liveUnderflow,
                 resultFadeTrigger = if (triggerFade) it.resultFadeTrigger + 1 else it.resultFadeTrigger
             )

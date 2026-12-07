@@ -143,9 +143,25 @@ class CoreMathAndConverterTest {
         val c = UnitTable.findById("celsius")!!
         val f = UnitTable.findById("fahrenheit")!!
         val k = UnitTable.findById("kelvin")!!
+        val r = UnitTable.findById("rankine")!!
         assertEquals(0, UnitConverter.convert(BigDecimal("100"), c, f).compareTo(BigDecimal("212")))
         assertEquals(0, UnitConverter.convert(BigDecimal("32"), f, c).compareTo(BigDecimal.ZERO))
         assertEquals(0, UnitConverter.convert(BigDecimal.ZERO, c, k).compareTo(BigDecimal("273.15")))
+        assertEquals(0, UnitConverter.convert(BigDecimal.ZERO, c, r).compareTo(BigDecimal("491.67")))
+
+        // Expanded categories checks
+        assertEquals(14, UnitCategory.entries.size)
+        val kwh = UnitTable.findById("kilowatt_hour")!!
+        val joule = UnitTable.findById("joule")!!
+        assertEquals(0, UnitConverter.convert(BigDecimal.ONE, kwh, joule).compareTo(BigDecimal("3600000")))
+
+        val atm = UnitTable.findById("atmosphere")!!
+        val pascal = UnitTable.findById("pascal")!!
+        assertEquals(0, UnitConverter.convert(BigDecimal.ONE, atm, pascal).compareTo(BigDecimal("101325")))
+
+        val byteUnit = UnitTable.findById("byte")!!
+        val bitUnit = UnitTable.findById("bit")!!
+        assertEquals(0, UnitConverter.convert(BigDecimal.ONE, byteUnit, bitUnit).compareTo(BigDecimal("8")))
 
         // Round-trip every unit in every category
         for (cat in UnitCategory.entries) {
@@ -232,5 +248,86 @@ class CoreMathAndConverterTest {
         assertEquals(0, RateRules.minorUnits("VND"))
         assertEquals(0, RateRules.minorUnits("XOF"))
         assertEquals(3, RateRules.minorUnits("IQD"))
+    }
+
+    @Test
+    fun advancedMathOperations_andDomainErrors_pass() {
+        // Inverse trig in DEG and RAD
+        assertEquals("30", evalFormatted("sin⁻¹(0.5)", AngleMode.DEG))
+        assertEquals("60", evalFormatted("cos⁻¹(0.5)", AngleMode.DEG))
+        assertEquals("45", evalFormatted("tan⁻¹(1)", AngleMode.DEG))
+        assertEquals("0", evalFormatted("tan⁻¹(0)", AngleMode.RAD))
+        val asinRad = BigDecimalMath.asin(BigDecimal.ONE, AngleMode.RAD)
+        assertTrue(kotlin.math.abs(asinRad.toDouble() - kotlin.math.PI / 2.0) < 1e-12)
+        val atanBig = BigDecimalMath.atan(BigDecimal("2.5"), AngleMode.RAD)
+        assertTrue(kotlin.math.abs(atanBig.toDouble() - kotlin.math.atan(2.5)) < 1e-12)
+
+        // Hyperbolic & inverse hyperbolic
+        assertEquals("0", evalFormatted("sinh(0)"))
+        assertEquals("1", evalFormatted("cosh(0)"))
+        assertEquals("0", evalFormatted("tanh(0)"))
+        val sinhVal = BigDecimalMath.sinh(BigDecimal("1.5"))
+        val coshVal = BigDecimalMath.cosh(BigDecimal("1.5"))
+        val tanhVal = BigDecimalMath.tanh(BigDecimal("1.5"))
+        assertTrue(kotlin.math.abs(sinhVal.toDouble() - kotlin.math.sinh(1.5)) < 1e-12)
+        assertTrue(kotlin.math.abs(coshVal.toDouble() - kotlin.math.cosh(1.5)) < 1e-12)
+        assertTrue(kotlin.math.abs(tanhVal.toDouble() - kotlin.math.tanh(1.5)) < 1e-12)
+
+        // Round-trip inverse hyperbolic
+        val asinhRt = BigDecimalMath.asinh(sinhVal)
+        val acoshRt = BigDecimalMath.acosh(coshVal)
+        val atanhRt = BigDecimalMath.atanh(tanhVal)
+        assertTrue(kotlin.math.abs(asinhRt.toDouble() - 1.5) < 1e-12)
+        assertTrue(kotlin.math.abs(acoshRt.toDouble() - 1.5) < 1e-12)
+        assertTrue(kotlin.math.abs(atanhRt.toDouble() - 1.5) < 1e-12)
+
+        // Small-x accuracy for asinh/sinh
+        val tiny = BigDecimal("1e-7")
+        val asinhTiny = BigDecimalMath.asinh(BigDecimalMath.sinh(tiny))
+        assertTrue(asinhTiny.subtract(tiny).abs() < BigDecimal("1e-30"))
+
+        // Logarithms, powers, roots, cube, abs
+        assertEquals("10", evalFormatted("log₂(1024)"))
+        assertEquals("3", evalFormatted("8 logᵧ 2"))
+        assertEquals("2", evalFormatted("16 ʸ√ 4"))
+        assertEquals("−2", evalFormatted("(−32) ʸ√ 5"))
+        assertEquals("8", evalFormatted("2³"))
+        assertEquals("42.5", evalFormatted("abs(−42.5)"))
+
+        // Combinatorics, modulo, and EE scientific notation
+        assertEquals("2", evalFormatted("17 mod 5"))
+        assertEquals("120", evalFormatted("10 nCr 3"))
+        assertEquals("60", evalFormatted("5 nPr 3"))
+        assertEquals("499,500", evalFormatted("1000 nCr 2"))
+        assertEquals("2,500", evalFormatted("2.5E3"))
+        assertEquals("0.003", evalFormatted("6 ÷ 2E3"))
+        assertEquals("0.002", evalFormatted("2E−3"))
+
+        // Domain errors
+        assertError("sin⁻¹(2)", CalcError.NotARealNumber)
+        assertError("cos⁻¹(−1.5)", CalcError.NotARealNumber)
+        assertError("cosh⁻¹(0.5)", CalcError.NotARealNumber)
+        assertError("tanh⁻¹(1)", CalcError.Undefined)
+        assertError("tanh⁻¹(2)", CalcError.NotARealNumber)
+        assertError("(−16) ʸ√ 4", CalcError.NotARealNumber)
+        assertError("16 ʸ√ 0", CalcError.DivisionByZero)
+        assertError("5 mod 0", CalcError.DivisionByZero)
+        assertError("3 nCr 5", CalcError.CombinatoricsDomain)
+        assertError("3.5 nPr 2", CalcError.CombinatoricsDomain)
+        assertError("8 logᵧ 1", CalcError.Undefined)
+
+        // Graceful trailing operator sanitization for advanced ops
+        val trailingYRoot = ExpressionEvaluator.sanitizeForGracefulEvaluation(
+            ExpressionEvaluator.tokenizeString("16 ʸ√")
+        )
+        assertEquals("16", NumberFormatter.formatResult(ExpressionEvaluator.evaluate(trailingYRoot, AngleMode.DEG).value, 12, true, Locale.US))
+        val trailingNcr = ExpressionEvaluator.sanitizeForGracefulEvaluation(
+            ExpressionEvaluator.tokenizeString("10 nCr")
+        )
+        assertEquals("10", NumberFormatter.formatResult(ExpressionEvaluator.evaluate(trailingNcr, AngleMode.DEG).value, 12, true, Locale.US))
+        val trailingAsin = ExpressionEvaluator.sanitizeForGracefulEvaluation(
+            ExpressionEvaluator.tokenizeString("2 + sin⁻¹(")
+        )
+        assertEquals("2", NumberFormatter.formatResult(ExpressionEvaluator.evaluate(trailingAsin, AngleMode.DEG).value, 12, true, Locale.US))
     }
 }

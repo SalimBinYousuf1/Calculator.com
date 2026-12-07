@@ -85,10 +85,9 @@ object NumberFormatter {
                 }
                 is CalcToken.Constant -> sb.append(token.symbol.label)
                 is CalcToken.Operator -> {
-                    if (token.op == BinaryOp.POW) {
-                        sb.append("^")
-                    } else {
-                        sb.append(" ").append(token.op.symbol).append(" ")
+                    when (token.op) {
+                        BinaryOp.POW, BinaryOp.EE -> sb.append(token.op.symbol)
+                        else -> sb.append(" ").append(token.op.symbol).append(" ")
                     }
                 }
                 is CalcToken.Prefix -> {

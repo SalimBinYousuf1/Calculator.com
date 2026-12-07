@@ -57,6 +57,7 @@ fun CalcKey(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     hapticsEnabled: Boolean = true,
+    isActive: Boolean = false,
     cornerRadiusOverride: Dp? = null,
     textStyleOverride: TextStyle? = null,
     testTag: String? = null
@@ -84,12 +85,14 @@ fun CalcKey(
     val topColorTarget = when {
         isOperator && isPressed -> colors.accentPressed
         isOperator -> colors.accent
+        isActive -> colors.segmentActive
         isPressed -> colors.keyNeutralPressed
         else -> colors.keyNeutral
     }
     val bottomColorTarget = when {
         isOperator && isPressed -> colors.accentPressed
         isOperator -> colors.accentGradientEnd
+        isActive -> colors.segmentActive
         isPressed -> colors.keyNeutralPressed
         else -> colors.keyNeutralBottom
     }
@@ -105,7 +108,11 @@ fun CalcKey(
         label = "key_bot_bg"
     )
 
-    val textColor = if (isOperator) Color.White else colors.textPrimary
+    val textColor = when {
+        isOperator -> Color.White
+        isActive -> colors.segmentActiveText
+        else -> colors.textPrimary
+    }
 
     val textStyle = textStyleOverride ?: when (keyType) {
         CalcKeyType.DIGIT, CalcKeyType.OPERATOR -> typography.keyLabel
@@ -124,6 +131,10 @@ fun CalcKey(
         Brush.verticalGradient(
             listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.14f))
         )
+    } else if (isActive) {
+        Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.16f))
+        )
     } else {
         Brush.verticalGradient(
             listOf(colors.keyBorder, colors.keyBorderBottom)
@@ -134,7 +145,7 @@ fun CalcKey(
     } else {
         colors.softShadow
     }
-    val topSheen = if (isOperator) Color.White.copy(alpha = 0.24f) else colors.glassSpecularSheen
+    val topSheen = if (isOperator || isActive) Color.White.copy(alpha = 0.24f) else colors.glassSpecularSheen
 
     Box(
         modifier = modifier

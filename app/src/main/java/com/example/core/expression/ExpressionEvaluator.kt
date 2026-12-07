@@ -11,22 +11,42 @@ enum class BinaryOp(val symbol: String) {
     SUB("−"),
     MUL("×"),
     DIV("÷"),
-    POW("^")
+    POW("^"),
+    YROOT("ʸ√"),
+    LOG_BASE("logᵧ"),
+    MOD("mod"),
+    NCR("nCr"),
+    NPR("nPr"),
+    EE("E")
 }
 
 enum class PrefixFunc(val label: String) {
     SIN("sin"),
     COS("cos"),
     TAN("tan"),
+    ASIN("sin⁻¹"),
+    ACOS("cos⁻¹"),
+    ATAN("tan⁻¹"),
+    SINH("sinh"),
+    COSH("cosh"),
+    TANH("tanh"),
+    ASINH("sinh⁻¹"),
+    ACOSH("cosh⁻¹"),
+    ATANH("tanh⁻¹"),
     LN("ln"),
     LOG("log"),
+    LOG2("log₂"),
     EXP("e^"),
+    EXP10("10^"),
+    EXP2("2^"),
     SQRT("√"),
-    CBRT("∛")
+    CBRT("∛"),
+    ABS("abs")
 }
 
 enum class PostfixOp(val label: String) {
     SQUARE("²"),
+    CUBE("³"),
     FACTORIAL("!"),
     PERCENT("%")
 }
@@ -128,7 +148,7 @@ object ExpressionEvaluator {
                         i++
                     }
                     // Handle scientific notation exponent e.g. 1.2e+15 or 1.2e-6
-                    if (i < cleaned.length && (cleaned[i] == 'e' || cleaned[i] == 'E')) {
+                    if (i < cleaned.length && cleaned[i] == 'e') {
                         val nextIdx = i + 1
                         if (nextIdx < cleaned.length && (cleaned[nextIdx] == '+' || cleaned[nextIdx] == '-' || cleaned[nextIdx].isDigit())) {
                             i++
@@ -171,6 +191,10 @@ object ExpressionEvaluator {
                     result.add(CalcToken.Operator(BinaryOp.POW))
                     i++
                 }
+                ch == 'E' -> {
+                    result.add(CalcToken.Operator(BinaryOp.EE))
+                    i++
+                }
                 ch == '%' -> {
                     result.add(CalcToken.Postfix(PostfixOp.PERCENT))
                     i++
@@ -184,8 +208,7 @@ object ExpressionEvaluator {
                     i++
                 }
                 ch == '³' -> {
-                    result.add(CalcToken.Operator(BinaryOp.POW))
-                    result.add(CalcToken.Number("3"))
+                    result.add(CalcToken.Postfix(PostfixOp.CUBE))
                     i++
                 }
                 ch == 'π' -> {
@@ -200,6 +223,46 @@ object ExpressionEvaluator {
                     result.add(CalcToken.Prefix(PrefixFunc.CBRT))
                     i++
                 }
+                cleaned.startsWith("ʸ√", i) -> {
+                    result.add(CalcToken.Operator(BinaryOp.YROOT))
+                    i += 2
+                }
+                cleaned.startsWith("sinh⁻¹", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.ASINH))
+                    i += 6
+                }
+                cleaned.startsWith("cosh⁻¹", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.ACOSH))
+                    i += 6
+                }
+                cleaned.startsWith("tanh⁻¹", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.ATANH))
+                    i += 6
+                }
+                cleaned.startsWith("sinh", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.SINH))
+                    i += 4
+                }
+                cleaned.startsWith("cosh", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.COSH))
+                    i += 4
+                }
+                cleaned.startsWith("tanh", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.TANH))
+                    i += 4
+                }
+                cleaned.startsWith("sin⁻¹", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.ASIN))
+                    i += 5
+                }
+                cleaned.startsWith("cos⁻¹", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.ACOS))
+                    i += 5
+                }
+                cleaned.startsWith("tan⁻¹", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.ATAN))
+                    i += 5
+                }
                 cleaned.startsWith("sin", i) -> {
                     result.add(CalcToken.Prefix(PrefixFunc.SIN))
                     i += 3
@@ -212,6 +275,14 @@ object ExpressionEvaluator {
                     result.add(CalcToken.Prefix(PrefixFunc.TAN))
                     i += 3
                 }
+                cleaned.startsWith("log₂", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.LOG2))
+                    i += 4
+                }
+                cleaned.startsWith("logᵧ", i) -> {
+                    result.add(CalcToken.Operator(BinaryOp.LOG_BASE))
+                    i += 4
+                }
                 cleaned.startsWith("log", i) -> {
                     result.add(CalcToken.Prefix(PrefixFunc.LOG))
                     i += 3
@@ -219,6 +290,22 @@ object ExpressionEvaluator {
                 cleaned.startsWith("ln", i) -> {
                     result.add(CalcToken.Prefix(PrefixFunc.LN))
                     i += 2
+                }
+                cleaned.startsWith("abs", i) -> {
+                    result.add(CalcToken.Prefix(PrefixFunc.ABS))
+                    i += 3
+                }
+                cleaned.startsWith("mod", i) -> {
+                    result.add(CalcToken.Operator(BinaryOp.MOD))
+                    i += 3
+                }
+                cleaned.startsWith("nCr", i) -> {
+                    result.add(CalcToken.Operator(BinaryOp.NCR))
+                    i += 3
+                }
+                cleaned.startsWith("nPr", i) -> {
+                    result.add(CalcToken.Operator(BinaryOp.NPR))
+                    i += 3
                 }
                 cleaned.startsWith("e^", i) -> {
                     result.add(CalcToken.Prefix(PrefixFunc.EXP))
@@ -269,6 +356,7 @@ object ExpressionEvaluator {
         data class Percent(val inner: ExprNode) : ExprNode
         data class FuncCall(val fn: PrefixFunc, val arg: ExprNode) : ExprNode
         data class Square(val inner: ExprNode) : ExprNode
+        data class Cube(val inner: ExprNode) : ExprNode
         data class Fact(val inner: ExprNode) : ExprNode
         data class Binary(val op: BinaryOp, val left: ExprNode, val right: ExprNode) : ExprNode
     }
@@ -301,10 +389,25 @@ object ExpressionEvaluator {
         }
 
         private fun parseMultiplicative(): ExprNode {
+            var left = parseCombinatorics()
+            while (true) {
+                val t = peek()
+                if (t is CalcToken.Operator && (t.op == BinaryOp.MUL || t.op == BinaryOp.DIV || t.op == BinaryOp.MOD)) {
+                    advance()
+                    val right = parseCombinatorics()
+                    left = ExprNode.Binary(t.op, left, right)
+                } else {
+                    break
+                }
+            }
+            return left
+        }
+
+        private fun parseCombinatorics(): ExprNode {
             var left = parseUnary()
             while (true) {
                 val t = peek()
-                if (t is CalcToken.Operator && (t.op == BinaryOp.MUL || t.op == BinaryOp.DIV)) {
+                if (t is CalcToken.Operator && (t.op == BinaryOp.NCR || t.op == BinaryOp.NPR)) {
                     advance()
                     val right = parseUnary()
                     left = ExprNode.Binary(t.op, left, right)
@@ -324,11 +427,6 @@ object ExpressionEvaluator {
             return parsePowerAndPrefix()
         }
 
-        // Spec 4.2: parentheses, then power and functions, then unary minus, then × and ÷, then + and −.
-        // Note: -2^2 in standard calculator vs -(2^2): in spec "power and functions, then unary minus"
-        // means unary minus has lower precedence than power and functions, so -x^2 is -(x^2),
-        // and sin 30^2 is sin(30^2) or (sin 30)^2 -> let's handle prefix function binding tightly to its argument
-        // while unary minus wraps power!
         private fun parsePowerAndPrefix(): ExprNode {
             val t = peek()
             if (t is CalcToken.UnaryMinus || (t is CalcToken.Operator && t.op == BinaryOp.SUB)) {
@@ -340,18 +438,39 @@ object ExpressionEvaluator {
                 val arg = parsePowerAndPrefix()
                 return ExprNode.FuncCall(t.fn, arg)
             }
-            val left = parsePostfix()
+            val left = parseSciExponent()
             val next = peek()
-            if (next is CalcToken.Operator && next.op == BinaryOp.POW) {
+            if (next is CalcToken.Operator &&
+                (next.op == BinaryOp.POW || next.op == BinaryOp.YROOT || next.op == BinaryOp.LOG_BASE)
+            ) {
                 advance()
-                // Right-associative power, allowing unary minus in exponent like 2^-3
                 val right = if (peek() is CalcToken.UnaryMinus || (peek() as? CalcToken.Operator)?.op == BinaryOp.SUB) {
                     advance()
                     ExprNode.Negate(parsePowerAndPrefix())
                 } else {
                     parsePowerAndPrefix()
                 }
-                return ExprNode.Binary(BinaryOp.POW, left, right)
+                return ExprNode.Binary(next.op, left, right)
+            }
+            return left
+        }
+
+        private fun parseSciExponent(): ExprNode {
+            var left = parsePostfix()
+            while (true) {
+                val t = peek()
+                if (t is CalcToken.Operator && t.op == BinaryOp.EE) {
+                    advance()
+                    val right = if (peek() is CalcToken.UnaryMinus || (peek() as? CalcToken.Operator)?.op == BinaryOp.SUB) {
+                        advance()
+                        ExprNode.Negate(parsePostfix())
+                    } else {
+                        parsePostfix()
+                    }
+                    left = ExprNode.Binary(BinaryOp.EE, left, right)
+                } else {
+                    break
+                }
             }
             return left
         }
@@ -364,6 +483,7 @@ object ExpressionEvaluator {
                     advance()
                     node = when (t.op) {
                         PostfixOp.SQUARE -> ExprNode.Square(node)
+                        PostfixOp.CUBE -> ExprNode.Cube(node)
                         PostfixOp.FACTORIAL -> ExprNode.Fact(node)
                         PostfixOp.PERCENT -> ExprNode.Percent(node)
                     }
@@ -436,6 +556,7 @@ object ExpressionEvaluator {
                 BigDecimalMath.divide(v, BigDecimal("100"))
             }
             is ExprNode.Square -> BigDecimalMath.square(evalNode(node.inner, angleMode))
+            is ExprNode.Cube -> BigDecimalMath.cube(evalNode(node.inner, angleMode))
             is ExprNode.Fact -> BigDecimalMath.factorial(evalNode(node.inner, angleMode))
             is ExprNode.FuncCall -> {
                 val arg = evalNode(node.arg, angleMode)
@@ -443,20 +564,29 @@ object ExpressionEvaluator {
                     PrefixFunc.SIN -> BigDecimalMath.sin(arg, angleMode)
                     PrefixFunc.COS -> BigDecimalMath.cos(arg, angleMode)
                     PrefixFunc.TAN -> BigDecimalMath.tan(arg, angleMode)
+                    PrefixFunc.ASIN -> BigDecimalMath.asin(arg, angleMode)
+                    PrefixFunc.ACOS -> BigDecimalMath.acos(arg, angleMode)
+                    PrefixFunc.ATAN -> BigDecimalMath.atan(arg, angleMode)
+                    PrefixFunc.SINH -> BigDecimalMath.sinh(arg)
+                    PrefixFunc.COSH -> BigDecimalMath.cosh(arg)
+                    PrefixFunc.TANH -> BigDecimalMath.tanh(arg)
+                    PrefixFunc.ASINH -> BigDecimalMath.asinh(arg)
+                    PrefixFunc.ACOSH -> BigDecimalMath.acosh(arg)
+                    PrefixFunc.ATANH -> BigDecimalMath.atanh(arg)
                     PrefixFunc.LN -> BigDecimalMath.ln(arg)
                     PrefixFunc.LOG -> BigDecimalMath.log10(arg)
+                    PrefixFunc.LOG2 -> BigDecimalMath.log2(arg)
                     PrefixFunc.EXP -> BigDecimalMath.exp(arg)
+                    PrefixFunc.EXP10 -> BigDecimalMath.exp10(arg)
+                    PrefixFunc.EXP2 -> BigDecimalMath.exp2(arg)
                     PrefixFunc.SQRT -> BigDecimalMath.sqrt(arg)
                     PrefixFunc.CBRT -> BigDecimalMath.cbrt(arg)
+                    PrefixFunc.ABS -> BigDecimalMath.abs(arg)
                 }
             }
             is ExprNode.Binary -> {
                 val left = evalNode(node.left, angleMode)
                 // Spec 4.4 Percent rules:
-                // A + B% = A + (A * B / 100)
-                // A - B% = A - (A * B / 100)
-                // A * B% = A * (B / 100)
-                // A / B% = A / (B / 100)
                 if (node.right is ExprNode.Percent) {
                     val b = evalNode(node.right.inner, angleMode)
                     val pct = BigDecimalMath.divide(b, BigDecimal("100"))
@@ -466,6 +596,12 @@ object ExpressionEvaluator {
                         BinaryOp.MUL -> BigDecimalMath.multiply(left, pct)
                         BinaryOp.DIV -> BigDecimalMath.divide(left, pct)
                         BinaryOp.POW -> BigDecimalMath.pow(left, pct)
+                        BinaryOp.YROOT -> BigDecimalMath.yroot(left, pct)
+                        BinaryOp.LOG_BASE -> BigDecimalMath.logBase(left, pct)
+                        BinaryOp.MOD -> BigDecimalMath.mod(left, pct)
+                        BinaryOp.NCR -> BigDecimalMath.nCr(left, pct)
+                        BinaryOp.NPR -> BigDecimalMath.nPr(left, pct)
+                        BinaryOp.EE -> BigDecimalMath.scaleExp10(left, pct)
                     }
                 }
                 val right = evalNode(node.right, angleMode)
@@ -475,6 +611,12 @@ object ExpressionEvaluator {
                     BinaryOp.MUL -> BigDecimalMath.multiply(left, right)
                     BinaryOp.DIV -> BigDecimalMath.divide(left, right)
                     BinaryOp.POW -> BigDecimalMath.pow(left, right)
+                    BinaryOp.YROOT -> BigDecimalMath.yroot(left, right)
+                    BinaryOp.LOG_BASE -> BigDecimalMath.logBase(left, right)
+                    BinaryOp.MOD -> BigDecimalMath.mod(left, right)
+                    BinaryOp.NCR -> BigDecimalMath.nCr(left, right)
+                    BinaryOp.NPR -> BigDecimalMath.nPr(left, right)
+                    BinaryOp.EE -> BigDecimalMath.scaleExp10(left, right)
                 }
             }
         }

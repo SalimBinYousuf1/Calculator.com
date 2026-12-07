@@ -1,5 +1,7 @@
 package com.example
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,9 +16,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
@@ -25,15 +30,19 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,6 +58,7 @@ import com.example.data.local.HistoryType
 import com.example.data.prefs.AppThemeMode
 import com.example.data.prefs.UserSettings
 import com.example.ui.about.AboutScreen
+import com.example.ui.calculator.AdvancedCalculatorScreen
 import com.example.ui.calculator.CalculatorScreen
 import com.example.ui.calculator.CalculatorViewModel
 import com.example.ui.components.BottomTabBar
@@ -63,9 +73,11 @@ import com.example.ui.settings.SettingsScreen
 import com.example.ui.settings.SettingsViewModel
 import com.example.ui.theme.CalcTheme
 import com.example.ui.theme.CalculatorTheme
+import kotlinx.coroutines.launch
 
 const val ROUTE_CALCULATOR = "calculator"
 const val ROUTE_CONVERTER = "converter"
+const val ROUTE_ADVANCED = "advanced"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_RATES = "rates"
@@ -104,7 +116,11 @@ class MainActivity : ComponentActivity() {
                 displayStyle = settings.displayStyle,
                 fontSizeOption = settings.fontSize
             ) {
-                CalculatorAppContent(container = container, settings = settings)
+                CalculatorAppContent(
+                    container = container,
+                    settings = settings,
+                    isDarkTheme = isDarkTheme
+                )
             }
         }
     }
@@ -113,8 +129,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CalculatorAppContent(
     container: com.example.di.AppContainer,
-    settings: UserSettings
+    settings: UserSettings,
+    isDarkTheme: Boolean
 ) {
+    val coroutineScope = rememberCoroutineScope()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_CALCULATOR
@@ -142,20 +160,39 @@ fun CalculatorAppContent(
 
     var isPickerSheetOpen by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
+    DisposableEffect(currentRoute) {
+        val activity = context as? Activity
+        if (activity != null) {
+            val desired = if (currentRoute == ROUTE_ADVANCED) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            if (activity.requestedOrientation != desired) {
+                activity.requestedOrientation = desired
+            }
+        }
+        onDispose { }
+    }
+
     val activeTab = when (currentRoute) {
         ROUTE_CONVERTER, ROUTE_RATES -> MainTab.CONVERTER
-        ROUTE_HISTORY -> MainTab.HISTORY
-        ROUTE_SETTINGS, ROUTE_ABOUT -> MainTab.SETTINGS
+        ROUTE_ADVANCED -> MainTab.ADVANCED
+        ROUTE_SETTINGS, ROUTE_ABOUT, ROUTE_HISTORY -> MainTab.SETTINGS
         else -> MainTab.CALCULATOR
     }
 
-    val showMainBar = !isPickerSheetOpen && currentRoute != ROUTE_RATES && currentRoute != ROUTE_ABOUT
+    val showMainBar = !isPickerSheetOpen &&
+        currentRoute != ROUTE_RATES &&
+        currentRoute != ROUTE_ABOUT &&
+        currentRoute != ROUTE_HISTORY
 
     fun navigateToTab(tab: MainTab) {
         val targetRoute = when (tab) {
             MainTab.CALCULATOR -> ROUTE_CALCULATOR
             MainTab.CONVERTER -> ROUTE_CONVERTER
-            MainTab.HISTORY -> ROUTE_HISTORY
+            MainTab.ADVANCED -> ROUTE_ADVANCED
             MainTab.SETTINGS -> ROUTE_SETTINGS
         }
         navController.navigate(targetRoute) {
@@ -164,6 +201,13 @@ fun CalculatorAppContent(
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    fun toggleTheme() {
+        val nextTheme = if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK
+        coroutineScope.launch {
+            container.settingsStore.setTheme(nextTheme)
         }
     }
 
@@ -194,6 +238,8 @@ fun CalculatorAppContent(
                         historyViewModel = historyViewModel,
                         settingsViewModel = settingsViewModel,
                         settings = settings,
+                        isDarkTheme = isDarkTheme,
+                        onToggleTheme = ::toggleTheme,
                         bottomBarClearance = 0.dp,
                         onNavigateToTab = ::navigateToTab,
                         onSheetVisibilityChange = { isPickerSheetOpen = it }
@@ -214,6 +260,8 @@ fun CalculatorAppContent(
                         historyViewModel = historyViewModel,
                         settingsViewModel = settingsViewModel,
                         settings = settings,
+                        isDarkTheme = isDarkTheme,
+                        onToggleTheme = ::toggleTheme,
                         bottomBarClearance = 0.dp,
                         onNavigateToTab = ::navigateToTab,
                         onSheetVisibilityChange = { isPickerSheetOpen = it }
@@ -238,6 +286,8 @@ private fun AppNavHost(
     historyViewModel: HistoryViewModel,
     settingsViewModel: SettingsViewModel,
     settings: UserSettings,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     bottomBarClearance: Dp,
     onNavigateToTab: (MainTab) -> Unit,
     onSheetVisibilityChange: (Boolean) -> Unit
@@ -251,16 +301,18 @@ private fun AppNavHost(
             CalculatorScreen(
                 viewModel = calculatorViewModel,
                 settings = settings,
-                bottomBarClearance = bottomBarClearance,
-                onOpenSettings = { onNavigateToTab(MainTab.SETTINGS) }
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme,
+                bottomBarClearance = bottomBarClearance
             )
         }
         composable(ROUTE_CONVERTER) {
             ConverterScreen(
                 viewModel = converterViewModel,
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme,
                 bottomBarClearance = bottomBarClearance,
                 onBack = { onNavigateToTab(MainTab.CALCULATOR) },
-                onOpenSettings = { onNavigateToTab(MainTab.SETTINGS) },
                 onOpenRates = { navController.navigate(ROUTE_RATES) },
                 onSheetVisibilityChange = onSheetVisibilityChange
             )
@@ -271,11 +323,18 @@ private fun AppNavHost(
                 onBack = { navController.popBackStack() }
             )
         }
+        composable(ROUTE_ADVANCED) {
+            AdvancedCalculatorScreen(
+                viewModel = calculatorViewModel,
+                settings = settings,
+                bottomBarClearance = bottomBarClearance
+            )
+        }
         composable(ROUTE_HISTORY) {
             HistoryScreen(
                 viewModel = historyViewModel,
                 bottomBarClearance = bottomBarClearance,
-                onBack = { onNavigateToTab(MainTab.CALCULATOR) },
+                onBack = { navController.popBackStack() },
                 onSelectEntry = { entry ->
                     if (entry.type == HistoryType.CALCULATION) {
                         calculatorViewModel.loadFromHistory(
@@ -295,6 +354,7 @@ private fun AppNavHost(
                 viewModel = settingsViewModel,
                 bottomBarClearance = bottomBarClearance,
                 onBack = { onNavigateToTab(MainTab.CALCULATOR) },
+                onOpenHistory = { navController.navigate(ROUTE_HISTORY) },
                 onOpenAbout = { navController.navigate(ROUTE_ABOUT) }
             )
         }
@@ -316,26 +376,37 @@ private fun AdaptiveNavRail(
         containerColor = colors.surfaceTranslucent
     ) {
         val items = listOf(
-            Triple(MainTab.CALCULATOR, Icons.Outlined.Calculate, R.string.tab_calculator),
-            Triple(MainTab.CONVERTER, Icons.Outlined.SwapHoriz, R.string.tab_converter),
-            Triple(MainTab.HISTORY, Icons.Outlined.History, R.string.tab_history),
-            Triple(MainTab.SETTINGS, Icons.Outlined.Settings, R.string.tab_settings)
+            Triple(MainTab.CALCULATOR, Icons.Outlined.Calculate, R.string.tab_calculator to "tab_calculator"),
+            Triple(MainTab.CONVERTER, Icons.Outlined.SwapHoriz, R.string.tab_converter to "tab_converter"),
+            Triple(MainTab.ADVANCED, Icons.Outlined.Science, R.string.tab_advanced to "tab_advanced"),
+            Triple(MainTab.SETTINGS, Icons.Outlined.Settings, R.string.tab_settings to "tab_settings")
         )
-        items.forEach { (tab, icon, labelRes) ->
-            val label = stringResource(labelRes)
-            NavigationRailItem(
-                selected = activeTab == tab,
-                onClick = { onSelectTab(tab) },
-                icon = { Icon(icon, contentDescription = label) },
-                label = { Text(label) },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = colors.textPrimary,
-                    selectedTextColor = colors.textPrimary,
-                    unselectedIconColor = colors.textSecondary,
-                    unselectedTextColor = colors.textSecondary,
-                    indicatorColor = colors.pillGlassTop
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            items.forEach { (tab, icon, labelPair) ->
+                val (labelRes, tag) = labelPair
+                val label = stringResource(labelRes)
+                NavigationRailItem(
+                    selected = activeTab == tab,
+                    onClick = { onSelectTab(tab) },
+                    icon = { Icon(icon, contentDescription = label) },
+                    label = { Text(label) },
+                    modifier = Modifier.testTag(tag),
+                    colors = NavigationRailItemDefaults.colors(
+                        selectedIconColor = colors.textPrimary,
+                        selectedTextColor = colors.textPrimary,
+                        unselectedIconColor = colors.textSecondary,
+                        unselectedTextColor = colors.textSecondary,
+                        indicatorColor = colors.pillGlassTop
+                    )
                 )
-            )
+            }
         }
     }
 }

@@ -31,11 +31,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -388,7 +388,7 @@ fun SegmentedControl(
 enum class MainTab(val route: String) {
     CALCULATOR("calculator"),
     CONVERTER("converter"),
-    HISTORY("history"),
+    ADVANCED("advanced"),
     SETTINGS("settings")
 }
 
@@ -525,12 +525,12 @@ fun BottomTabBar(
                     modifier = Modifier.weight(1f)
                 )
                 TabBarItem(
-                    icon = if (currentTab == MainTab.HISTORY) Icons.Filled.History else Icons.Outlined.History,
-                    label = stringResource(R.string.tab_history),
-                    selected = currentTab == MainTab.HISTORY,
+                    icon = if (currentTab == MainTab.ADVANCED) Icons.Filled.Science else Icons.Outlined.Science,
+                    label = stringResource(R.string.tab_advanced),
+                    selected = currentTab == MainTab.ADVANCED,
                     reduceMotion = reduceMotion,
-                    onClick = { onSelectTab(MainTab.HISTORY) },
-                    testTag = "tab_history",
+                    onClick = { onSelectTab(MainTab.ADVANCED) },
+                    testTag = "tab_advanced",
                     modifier = Modifier.weight(1f)
                 )
                 TabBarItem(

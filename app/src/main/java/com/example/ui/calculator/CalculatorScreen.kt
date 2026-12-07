@@ -34,8 +34,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Functions
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,7 +98,8 @@ import kotlin.math.roundToInt
 fun CalculatorScreen(
     viewModel: CalculatorViewModel,
     settings: UserSettings,
-    onOpenSettings: () -> Unit,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
     bottomBarClearance: Dp = 0.dp
 ) {
@@ -192,9 +194,10 @@ fun CalculatorScreen(
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     CalculatorTopBar(
                         mode = state.mode,
+                        isDarkTheme = isDarkTheme,
                         onToggleMode = { viewModel.toggleMode() },
                         onSelectMode = { viewModel.setMode(it) },
-                        onOpenSettings = onOpenSettings
+                        onToggleTheme = onToggleTheme
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     CalculatorDisplayArea(
@@ -226,9 +229,10 @@ fun CalculatorScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 CalculatorTopBar(
                     mode = state.mode,
+                    isDarkTheme = isDarkTheme,
                     onToggleMode = { viewModel.toggleMode() },
                     onSelectMode = { viewModel.setMode(it) },
-                    onOpenSettings = onOpenSettings
+                    onToggleTheme = onToggleTheme
                 )
                 CalculatorDisplayArea(
                     state = state,
@@ -255,9 +259,10 @@ fun CalculatorScreen(
 @Composable
 private fun CalculatorTopBar(
     mode: CalculatorMode,
+    isDarkTheme: Boolean,
     onToggleMode: () -> Unit,
     onSelectMode: (CalculatorMode) -> Unit,
-    onOpenSettings: () -> Unit
+    onToggleTheme: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -280,10 +285,12 @@ private fun CalculatorTopBar(
                     testTag = "scientific_toggle_button"
                 )
                 CircularIconButton(
-                    icon = Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.cd_settings),
-                    onClick = onOpenSettings,
-                    testTag = "settings_button"
+                    icon = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = stringResource(
+                        if (isDarkTheme) R.string.cd_toggle_light_mode else R.string.cd_toggle_dark_mode
+                    ),
+                    onClick = onToggleTheme,
+                    testTag = "theme_toggle_button"
                 )
             }
         } else {
@@ -331,6 +338,7 @@ private fun CalculatorDisplayArea(
         CalcError.LogPositive -> stringResource(R.string.error_reason_log_positive)
         CalcError.TanUndefined -> stringResource(R.string.error_reason_tan_undefined)
         CalcError.FactorialDomain -> stringResource(R.string.error_reason_factorial)
+        CalcError.CombinatoricsDomain -> stringResource(R.string.error_reason_combinatorics)
         CalcError.Overflow -> stringResource(R.string.error_reason_overflow)
         CalcError.CheckParentheses -> stringResource(R.string.error_reason_parens)
         CalcError.MissingNumber -> stringResource(R.string.error_reason_missing_number)

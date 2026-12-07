@@ -48,18 +48,14 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeviceThermostat
-import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SquareFoot
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -117,8 +113,9 @@ import com.example.ui.theme.CalcTheme
 @Composable
 fun ConverterScreen(
     viewModel: ConverterViewModel,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     onBack: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenRates: () -> Unit,
     onSheetVisibilityChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -187,10 +184,12 @@ fun ConverterScreen(
                 )
                 if (state.activeTab == ConverterTab.UNIT) {
                     CircularIconButton(
-                        icon = Icons.Outlined.Settings,
-                        contentDescription = stringResource(R.string.cd_settings),
-                        onClick = onOpenSettings,
-                        testTag = "converter_settings_button"
+                        icon = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = stringResource(
+                            if (isDarkTheme) R.string.cd_toggle_light_mode else R.string.cd_toggle_dark_mode
+                        ),
+                        onClick = onToggleTheme,
+                        testTag = "converter_theme_toggle_button"
                     )
                 } else {
                     CircularIconButton(
@@ -226,6 +225,7 @@ fun ConverterScreen(
                     onInputChange = { viewModel.onUnitInputChange(it) },
                     onPickFromUnit = { pickingFromUnit = true },
                     onPickToUnit = { pickingFromUnit = false },
+                    onSelectEquivUnit = { viewModel.selectToUnitById(it) },
                     onSwap = { viewModel.swapUnits() },
                     onCopyLine = { line ->
                         copyLine(context, line)
@@ -299,6 +299,7 @@ private fun UnitConverterContent(
     onInputChange: (String) -> Unit,
     onPickFromUnit: () -> Unit,
     onPickToUnit: () -> Unit,
+    onSelectEquivUnit: (String) -> Unit,
     onSwap: () -> Unit,
     onCopyLine: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -314,44 +315,6 @@ private fun UnitConverterContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Spacer(modifier = Modifier.height(2.dp))
-
-        // Header Card
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(84.dp)
-                .sleekGlassCard(RoundedCornerShape(22.dp))
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .sleekPillButton(RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Straighten,
-                    contentDescription = null,
-                    tint = colors.textPrimary,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column {
-                Text(
-                    text = stringResource(R.string.segment_unit_converter),
-                    style = CalcTheme.typography.rowTitle.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.textPrimary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.unit_converter_subtitle),
-                    style = CalcTheme.typography.caption,
-                    color = colors.textSecondary
-                )
-            }
-        }
 
         // Category Chips (horizontal scroll)
         Row(
@@ -428,7 +391,14 @@ private fun UnitConverterContent(
             }
         }
 
-        // Equivalence List Card
+        // All Conversions List Card
+        Text(
+            text = stringResource(R.string.all_conversions),
+            style = CalcTheme.typography.sectionHeader.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.textPrimary,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -439,6 +409,7 @@ private fun UnitConverterContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
+                        .clickable { onSelectEquivUnit(row.unitId) }
                         .padding(start = 16.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -446,7 +417,7 @@ private fun UnitConverterContent(
                     Text(
                         text = row.text,
                         style = CalcTheme.typography.rowValue.copy(fontSize = 15.sp),
-                        color = colors.textPrimary,
+                        color = if (row.unitId == state.toUnit.id) colors.accent else colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -475,41 +446,6 @@ private fun UnitConverterContent(
                     )
                 }
             }
-        }
-
-        // Quick Category Bar (4 tiles: Area, Volume, Weight, Temp)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            QuickCategoryTile(
-                icon = Icons.Outlined.SquareFoot,
-                label = stringResource(R.string.cat_area),
-                selected = state.unitCategory == UnitCategory.AREA,
-                onClick = { onSelectCategory(UnitCategory.AREA) },
-                modifier = Modifier.weight(1f)
-            )
-            QuickCategoryTile(
-                icon = Icons.Outlined.Inventory2,
-                label = stringResource(R.string.cat_volume),
-                selected = state.unitCategory == UnitCategory.VOLUME,
-                onClick = { onSelectCategory(UnitCategory.VOLUME) },
-                modifier = Modifier.weight(1f)
-            )
-            QuickCategoryTile(
-                icon = Icons.Outlined.Scale,
-                label = stringResource(R.string.cat_weight),
-                selected = state.unitCategory == UnitCategory.WEIGHT,
-                onClick = { onSelectCategory(UnitCategory.WEIGHT) },
-                modifier = Modifier.weight(1f)
-            )
-            QuickCategoryTile(
-                icon = Icons.Outlined.DeviceThermostat,
-                label = stringResource(R.string.cat_temp_short),
-                selected = state.unitCategory == UnitCategory.TEMPERATURE,
-                onClick = { onSelectCategory(UnitCategory.TEMPERATURE) },
-                modifier = Modifier.weight(1f)
-            )
         }
 
         Spacer(modifier = Modifier.height(12.dp + bottomBarClearance))
@@ -846,10 +782,11 @@ private fun ConversionValueCard(
 ) {
     val colors = CalcTheme.colors
     val textStyle = when {
-        value.length > 16 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 26.sp, lineHeight = 32.sp)
-        value.length > 12 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 32.sp, lineHeight = 38.sp)
-        value.length > 8 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 40.sp, lineHeight = 46.sp)
-        else -> CalcTheme.typography.displayMainSmall.copy(fontSize = 48.sp, lineHeight = 56.sp)
+        value.length > 16 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 22.sp, lineHeight = 28.sp)
+        value.length > 12 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 27.sp, lineHeight = 33.sp)
+        value.length > 8 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 32.sp, lineHeight = 38.sp)
+        value.length > 5 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 36.sp, lineHeight = 44.sp)
+        else -> CalcTheme.typography.displayMainSmall.copy(fontSize = 44.sp, lineHeight = 52.sp)
     }
     val outputScrollState = rememberScrollState()
 
@@ -1000,46 +937,6 @@ private fun CurrencyPillButton(
             contentDescription = null,
             tint = colors.textPrimary,
             modifier = Modifier.size(18.dp)
-        )
-    }
-}
-
-@Composable
-private fun QuickCategoryTile(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = CalcTheme.colors
-    Column(
-        modifier = modifier
-            .height(64.dp)
-            .sleekGlassCard(RoundedCornerShape(16.dp), elevation = 3.dp)
-            .then(
-                if (selected) {
-                    Modifier.border(1.2.dp, colors.accent, RoundedCornerShape(16.dp))
-                } else {
-                    Modifier
-                }
-            )
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) colors.accent else colors.textPrimary,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = label,
-            style = CalcTheme.typography.caption,
-            color = if (selected) colors.accent else colors.textPrimary,
-            maxLines = 1
         )
     }
 }
@@ -1400,6 +1297,12 @@ private fun categoryLabel(category: UnitCategory): String = when (category) {
     UnitCategory.SPEED -> stringResource(R.string.cat_speed)
     UnitCategory.TIME -> stringResource(R.string.cat_time)
     UnitCategory.DATA -> stringResource(R.string.cat_data)
+    UnitCategory.ENERGY -> stringResource(R.string.cat_energy)
+    UnitCategory.POWER -> stringResource(R.string.cat_power)
+    UnitCategory.PRESSURE -> stringResource(R.string.cat_pressure)
+    UnitCategory.ANGLE -> stringResource(R.string.cat_angle)
+    UnitCategory.FREQUENCY -> stringResource(R.string.cat_frequency)
+    UnitCategory.FORCE -> stringResource(R.string.cat_force)
 }
 
 internal fun copyLine(context: Context, line: String) {

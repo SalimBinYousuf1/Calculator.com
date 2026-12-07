@@ -190,6 +190,13 @@ class ConverterViewModel(
         scheduleUnitHistorySave(immediate = true)
     }
 
+    fun selectToUnitById(unitId: String) {
+        val unit = UnitTable.findById(unitId) ?: return
+        if (unit.category == _uiState.value.unitCategory) {
+            selectToUnit(unit)
+        }
+    }
+
     fun swapUnits() {
         val state = _uiState.value
         val newInput = if (state.unitOutput.isNotEmpty()) {
@@ -291,7 +298,6 @@ class ConverterViewModel(
 
         val otherUnits = UnitTable.unitsFor(state.unitCategory)
             .filter { it.id != state.fromUnit.id }
-            .take(4)
 
         val eqRows = otherUnits.map { target ->
             val converted = UnitConverter.convert(BigDecimal.ONE, state.fromUnit, target)

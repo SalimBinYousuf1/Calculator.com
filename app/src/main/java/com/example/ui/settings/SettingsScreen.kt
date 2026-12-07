@@ -98,6 +98,7 @@ private enum class PickerType {
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    onOpenHistory: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     bottomBarClearance: Dp = 0.dp
@@ -256,6 +257,14 @@ fun SettingsScreen(
                     title = stringResource(R.string.section_calculation),
                     footer = stringResource(R.string.setting_history_limit_note)
                 ) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.History,
+                        title = stringResource(R.string.setting_view_history),
+                        value = null,
+                        onClick = onOpenHistory,
+                        testTag = "setting_open_history_row"
+                    )
+                    SettingsInsetDivider()
                     SettingsSwitchRow(
                         icon = Icons.Outlined.History,
                         title = stringResource(R.string.setting_save_history),

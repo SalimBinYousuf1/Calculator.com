@@ -3,15 +3,19 @@ package com.example
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.prefs.AppThemeMode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -214,5 +218,112 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
             .assertTextEquals("1,234,567,890,123,456")
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun historyInsideSettings_opensAndNavigatesBack() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("setting_open_history_row", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("history_back_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("setting_open_history_row", useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun advancedTab_requestsLandscape_andExecutesComplexOpsAndMemory() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_advanced").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            composeRule.activity.requestedOrientation
+        )
+
+        // 10 nCr 3 = 120
+        composeRule.onNodeWithTag("adv_key_1").performClick()
+        composeRule.onNodeWithTag("adv_key_0").performClick()
+        composeRule.onNodeWithTag("adv_key_ncr_npr").performClick()
+        composeRule.onNodeWithTag("adv_key_3").performClick()
+        composeRule.onNodeWithTag("adv_key_eq").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("adv_display_text", useUnmergedTree = true)
+            .assertTextEquals("120")
+
+        // Store 120 in memory (m+), clear, then recall (mr)
+        composeRule.onNodeWithTag("adv_key_mplus").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("adv_memory_indicator", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("adv_key_c").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("adv_key_mr").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("adv_display_text", useUnmergedTree = true)
+            .assertTextEquals("120")
+
+        // Switch to 2nd functions: sin⁻¹(0.5) = 30
+        composeRule.onNodeWithTag("adv_key_c").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("adv_key_2nd").performClick()
+        composeRule.onNodeWithTag("adv_key_sin_asin").performClick()
+        composeRule.onNodeWithTag("adv_key_0").performClick()
+        composeRule.onNodeWithTag("adv_key_dot").performClick()
+        composeRule.onNodeWithTag("adv_key_5").performClick()
+        composeRule.onNodeWithTag("adv_key_eq").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("adv_display_text", useUnmergedTree = true)
+            .assertTextEquals("30")
+
+        // Switching back to Calculator restores orientation
+        composeRule.onNodeWithTag("tab_calculator").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+            composeRule.activity.requestedOrientation
+        )
+    }
+
+    @Test
+    fun converterShowsAllEquivalenceRows_andThemeToggleSwitchesDarkAndLight() {
+        val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
+        ensureBasicMode()
+
+        // Top-right theme toggle on main Calculator screen switches Light -> Dark -> Light
+        composeRule.onNodeWithTag("theme_toggle_button").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodes(hasContentDescription("Switch to light theme"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Switch to light theme").assertIsDisplayed()
+        composeRule.onNodeWithTag("theme_toggle_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodes(hasContentDescription("Switch to dark theme"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Navigate to Converter tab and check expanded equivalence rows (more than 4)
+        composeRule.onNodeWithTag("tab_converter").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("equiv_row_8", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Top-right theme toggle on Converter screen switches Light -> Dark
+        composeRule.onNodeWithTag("converter_theme_toggle_button").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodes(hasContentDescription("Switch to light theme"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(AppThemeMode.DARK, runBlocking { app.container.settingsStore.settings.first().theme })
     }
 }

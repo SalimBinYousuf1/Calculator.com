@@ -16,6 +16,7 @@ sealed class CalcError(val code: String) {
     data object LogPositive : CalcError("log_positive")
     data object TanUndefined : CalcError("tan_undefined")
     data object FactorialDomain : CalcError("factorial")
+    data object CombinatoricsDomain : CalcError("combinatorics")
     data object Overflow : CalcError("overflow")
     data object CheckParentheses : CalcError("parens")
     data object MissingNumber : CalcError("missing_number")
@@ -92,6 +93,11 @@ object BigDecimalMath {
 
     fun square(x: BigDecimal): BigDecimal {
         val result = x.multiply(x, MC_40)
+        return checkRange(result).value
+    }
+
+    fun cube(x: BigDecimal): BigDecimal {
+        val result = x.multiply(x, MC_40).multiply(x, MC_40)
         return checkRange(result).value
     }
 
@@ -383,6 +389,328 @@ object BigDecimalMath {
             acc = acc.multiply(BigDecimal.valueOf(i.toLong()), MC_40)
         }
         return checkRange(acc).value
+    }
+
+    fun abs(x: BigDecimal): BigDecimal = x.abs().round(MC_34).stripTrailingZerosPreserveZero()
+
+    fun exp10(x: BigDecimal): BigDecimal = pow(TEN, x)
+
+    fun exp2(x: BigDecimal): BigDecimal = pow(TWO, x)
+
+    fun scaleExp10(mantissa: BigDecimal, exponent: BigDecimal): BigDecimal {
+        val power = pow(TEN, exponent)
+        return checkRange(mantissa.multiply(power, MC_40)).value
+    }
+
+    fun log2(x: BigDecimal): BigDecimal {
+        if (x.compareTo(BigDecimal.ZERO) <= 0) throw CalcException(CalcError.LogPositive)
+        if (x.compareTo(BigDecimal.ONE) == 0) return BigDecimal.ZERO
+        val stripped = x.stripTrailingZeros()
+        if (stripped.scale() <= 0) {
+            val bi = stripped.toBigIntegerExact()
+            if (bi.signum() > 0 && bi.bitCount() == 1) {
+                return BigDecimal.valueOf((bi.bitLength() - 1).toLong())
+            }
+        }
+        return ln40(x).divide(LN2_40, MC_40).round(MC_34).stripTrailingZerosPreserveZero()
+    }
+
+    fun logBase(x: BigDecimal, base: BigDecimal): BigDecimal {
+        if (x.compareTo(BigDecimal.ZERO) <= 0 || base.compareTo(BigDecimal.ZERO) <= 0) {
+            throw CalcException(CalcError.LogPositive)
+        }
+        if (base.compareTo(BigDecimal.ONE) == 0) throw CalcException(CalcError.Undefined)
+        if (x.compareTo(BigDecimal.ONE) == 0) return BigDecimal.ZERO
+        if (x.compareTo(base) == 0) return BigDecimal.ONE
+        return ln40(x).divide(ln40(base), MC_40).round(MC_34).stripTrailingZerosPreserveZero()
+    }
+
+    fun yroot(x: BigDecimal, y: BigDecimal): BigDecimal {
+        if (y.compareTo(BigDecimal.ZERO) == 0) throw CalcException(CalcError.DivisionByZero)
+        val xCmp = x.compareTo(BigDecimal.ZERO)
+        if (xCmp == 0) {
+            if (y < BigDecimal.ZERO) throw CalcException(CalcError.DivisionByZero)
+            return BigDecimal.ZERO
+        }
+        if (y.compareTo(BigDecimal.ONE) == 0) return x.round(MC_34).stripTrailingZerosPreserveZero()
+        if (y.compareTo(BigDecimal.ONE.negate()) == 0) return reciprocal(x)
+        if (y.compareTo(TWO) == 0) return sqrt(x)
+        if (y.compareTo(THREE) == 0) return cbrt(x)
+
+        if (xCmp < 0) {
+            val strippedY = y.stripTrailingZeros()
+            if (strippedY.scale() <= 0) {
+                val yi = try {
+                    strippedY.toBigIntegerExact().abs()
+                } catch (_: ArithmeticException) {
+                    null
+                }
+                if (yi != null && yi.testBit(0)) {
+                    return yroot(x.negate(), y).negate()
+                }
+            }
+            throw CalcException(CalcError.NotARealNumber)
+        }
+
+        val invY = BigDecimal.ONE.divide(y, MC_40)
+        return pow(x, invY)
+    }
+
+    fun mod(a: BigDecimal, b: BigDecimal): BigDecimal {
+        if (b.compareTo(BigDecimal.ZERO) == 0) throw CalcException(CalcError.DivisionByZero)
+        val q = a.divideToIntegralValue(b, MC_40)
+        val r = a.subtract(q.multiply(b, MC_40), MC_40)
+        return checkRange(r).value
+    }
+
+    fun nPr(nBd: BigDecimal, rBd: BigDecimal): BigDecimal {
+        val (n, r) = extractCombinatoricsPair(nBd, rBd)
+        if (r == 0L) return BigDecimal.ONE
+        if (r > 1000L) throw CalcException(CalcError.Overflow)
+        var acc = BigDecimal.ONE
+        var i = n - r + 1L
+        while (i <= n) {
+            acc = acc.multiply(BigDecimal.valueOf(i), MC_40)
+            if (acc.abs() > MAX_MAGNITUDE) throw CalcException(CalcError.Overflow)
+            i++
+        }
+        return checkRange(acc).value
+    }
+
+    fun nCr(nBd: BigDecimal, rBd: BigDecimal): BigDecimal {
+        val (n, r) = extractCombinatoricsPair(nBd, rBd)
+        val k = minOf(r, n - r)
+        if (k == 0L) return BigDecimal.ONE
+        if (k > 2000L && n > 2000L) throw CalcException(CalcError.Overflow)
+        var acc = BigInteger.ONE
+        var i = 1L
+        while (i <= k) {
+            acc = acc.multiply(BigInteger.valueOf(n - k + i)).divide(BigInteger.valueOf(i))
+            if (acc.bitLength() > 1024) throw CalcException(CalcError.Overflow)
+            i++
+        }
+        return checkRange(BigDecimal(acc)).value
+    }
+
+    private fun extractCombinatoricsPair(nBd: BigDecimal, rBd: BigDecimal): Pair<Long, Long> {
+        val ns = nBd.stripTrailingZeros()
+        val rs = rBd.stripTrailingZeros()
+        if (ns.scale() > 0 || rs.scale() > 0) throw CalcException(CalcError.CombinatoricsDomain)
+        val n = try {
+            ns.longValueExact()
+        } catch (_: ArithmeticException) {
+            throw CalcException(CalcError.CombinatoricsDomain)
+        }
+        val r = try {
+            rs.longValueExact()
+        } catch (_: ArithmeticException) {
+            throw CalcException(CalcError.CombinatoricsDomain)
+        }
+        if (n < 0L || r < 0L || r > n) throw CalcException(CalcError.CombinatoricsDomain)
+        return n to r
+    }
+
+    fun asin(x: BigDecimal, mode: AngleMode): BigDecimal {
+        if (x.abs() > BigDecimal.ONE) throw CalcException(CalcError.NotARealNumber)
+        if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
+        if (mode == AngleMode.DEG) {
+            if (x.compareTo(BigDecimal.ONE) == 0) return DEG_90
+            if (x.compareTo(BigDecimal.ONE.negate()) == 0) return DEG_90.negate()
+            if (x.compareTo(HALF) == 0) return BigDecimal("30")
+            if (x.compareTo(HALF.negate()) == 0) return BigDecimal("-30")
+        }
+        val rad = asinRad40(x)
+        val out = if (mode == AngleMode.DEG) radToDeg40(rad) else rad
+        val rounded = out.round(MC_34)
+        return if (rounded.abs() < ZERO_TOLERANCE) BigDecimal.ZERO else rounded.stripTrailingZerosPreserveZero()
+    }
+
+    fun acos(x: BigDecimal, mode: AngleMode): BigDecimal {
+        if (x.abs() > BigDecimal.ONE) throw CalcException(CalcError.NotARealNumber)
+        if (x.compareTo(BigDecimal.ONE) == 0) return BigDecimal.ZERO
+        if (mode == AngleMode.DEG) {
+            if (x.compareTo(BigDecimal.ZERO) == 0) return DEG_90
+            if (x.compareTo(BigDecimal.ONE.negate()) == 0) return DEG_180
+            if (x.compareTo(HALF) == 0) return BigDecimal("60")
+            if (x.compareTo(HALF.negate()) == 0) return BigDecimal("120")
+        }
+        val halfPi = PI_40.multiply(HALF, MC_40)
+        val rad = halfPi.subtract(asinRad40(x), MC_40)
+        val out = if (mode == AngleMode.DEG) radToDeg40(rad) else rad
+        val rounded = out.round(MC_34)
+        return if (rounded.abs() < ZERO_TOLERANCE) BigDecimal.ZERO else rounded.stripTrailingZerosPreserveZero()
+    }
+
+    fun atan(x: BigDecimal, mode: AngleMode): BigDecimal {
+        if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
+        if (mode == AngleMode.DEG) {
+            if (x.compareTo(BigDecimal.ONE) == 0) return BigDecimal("45")
+            if (x.compareTo(BigDecimal.ONE.negate()) == 0) return BigDecimal("-45")
+        }
+        val rad = atanRad40(x)
+        val out = if (mode == AngleMode.DEG) radToDeg40(rad) else rad
+        val rounded = out.round(MC_34)
+        return if (rounded.abs() < ZERO_TOLERANCE) BigDecimal.ZERO else rounded.stripTrailingZerosPreserveZero()
+    }
+
+    fun sinh(x: BigDecimal): BigDecimal {
+        if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
+        if (x.abs() > BigDecimal("710")) throw CalcException(CalcError.Overflow)
+        val res = sinh40(x)
+        if (res.abs() > MAX_MAGNITUDE) throw CalcException(CalcError.Overflow)
+        return res.round(MC_34).stripTrailingZerosPreserveZero()
+    }
+
+    fun cosh(x: BigDecimal): BigDecimal {
+        if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ONE
+        if (x.abs() > BigDecimal("710")) throw CalcException(CalcError.Overflow)
+        val res = exp40(x).add(exp40(x.negate()), MC_40).multiply(HALF, MC_40)
+        if (res.abs() > MAX_MAGNITUDE) throw CalcException(CalcError.Overflow)
+        return res.round(MC_34).stripTrailingZerosPreserveZero()
+    }
+
+    fun tanh(x: BigDecimal): BigDecimal {
+        if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
+        if (x > BigDecimal("50")) return BigDecimal.ONE
+        if (x < BigDecimal("-50")) return BigDecimal.ONE.negate()
+        val res = if (x.abs() < BigDecimal("1e-4")) {
+            val s = sinh40(x)
+            val c = exp40(x).add(exp40(x.negate()), MC_40).multiply(HALF, MC_40)
+            s.divide(c, MC_40)
+        } else {
+            val e2 = exp40(x.multiply(TWO, MC_40))
+            e2.subtract(BigDecimal.ONE, MC_40).divide(e2.add(BigDecimal.ONE, MC_40), MC_40)
+        }
+        return res.round(MC_34).stripTrailingZerosPreserveZero()
+    }
+
+    fun asinh(x: BigDecimal): BigDecimal {
+        if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
+        val sign = x.signum()
+        val absX = x.abs()
+        val res = when {
+            absX < BigDecimal("1e-4") -> {
+                // Taylor series avoids cancellation: x - x^3/6 + 3x^5/40 - 5x^7/112
+                val x2 = absX.multiply(absX, MC_40)
+                val t1 = absX
+                val t2 = t1.multiply(x2, MC_40).divide(BigDecimal.valueOf(6), MC_40)
+                val t3 = absX.multiply(x2, MC_40).multiply(x2, MC_40).multiply(THREE, MC_40).divide(BigDecimal.valueOf(40), MC_40)
+                val t4 = t3.multiply(x2, MC_40).multiply(BigDecimal.valueOf(5), MC_40).divide(BigDecimal.valueOf(42), MC_40) // 15/336 = 5/112
+                t1.subtract(t2, MC_40).add(t3, MC_40).subtract(t4, MC_40)
+            }
+            absX > BigDecimal("1e15") -> {
+                ln40(absX).add(LN2_40, MC_40)
+            }
+            else -> {
+                val root = sqrt40(absX.multiply(absX, MC_40).add(BigDecimal.ONE, MC_40))
+                ln40(absX.add(root, MC_40))
+            }
+        }
+        val signed = if (sign < 0) res.negate() else res
+        return signed.round(MC_34).stripTrailingZerosPreserveZero()
+    }
+
+    fun acosh(x: BigDecimal): BigDecimal {
+        val cmp = x.compareTo(BigDecimal.ONE)
+        if (cmp < 0) throw CalcException(CalcError.NotARealNumber)
+        if (cmp == 0) return BigDecimal.ZERO
+        val res = if (x > BigDecimal("1e15")) {
+            ln40(x).add(LN2_40, MC_40)
+        } else {
+            val root = sqrt40(x.subtract(BigDecimal.ONE, MC_40).multiply(x.add(BigDecimal.ONE, MC_40), MC_40))
+            ln40(x.add(root, MC_40))
+        }
+        return res.round(MC_34).stripTrailingZerosPreserveZero()
+    }
+
+    fun atanh(x: BigDecimal): BigDecimal {
+        val absX = x.abs()
+        val cmp = absX.compareTo(BigDecimal.ONE)
+        if (cmp == 0) throw CalcException(CalcError.Undefined)
+        if (cmp > 0) throw CalcException(CalcError.NotARealNumber)
+        if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
+        val res = if (absX < BigDecimal("1e-4")) {
+            val x2 = x.multiply(x, MC_40)
+            var term = x
+            var sum = x
+            val eps = BigDecimal("1e-41")
+            for (n in 1..20) {
+                term = term.multiply(x2, MC_40)
+                val addend = term.divide(BigDecimal.valueOf((2 * n + 1).toLong()), MC_40)
+                sum = sum.add(addend, MC_40)
+                if (addend.abs() < eps) break
+            }
+            sum
+        } else {
+            val ratio = BigDecimal.ONE.add(x, MC_40).divide(BigDecimal.ONE.subtract(x, MC_40), MC_40)
+            HALF.multiply(ln40(ratio), MC_40)
+        }
+        return res.round(MC_34).stripTrailingZerosPreserveZero()
+    }
+
+    private fun sinh40(x: BigDecimal): BigDecimal {
+        if (x.abs() < BigDecimal("1e-4")) {
+            val x2 = x.multiply(x, MC_40)
+            var term = x
+            var sum = x
+            val eps = BigDecimal("1e-41")
+            for (n in 1..20) {
+                val denom = BigDecimal.valueOf((2L * n) * (2L * n + 1L))
+                term = term.multiply(x2, MC_40).divide(denom, MC_40)
+                sum = sum.add(term, MC_40)
+                if (term.abs() < eps) break
+            }
+            return sum
+        }
+        return exp40(x).subtract(exp40(x.negate()), MC_40).multiply(HALF, MC_40)
+    }
+
+    private fun asinRad40(x: BigDecimal): BigDecimal {
+        val halfPi = PI_40.multiply(HALF, MC_40)
+        if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
+        if (x.compareTo(BigDecimal.ONE) == 0) return halfPi
+        if (x.compareTo(BigDecimal.ONE.negate()) == 0) return halfPi.negate()
+        val oneMinusX2 = BigDecimal.ONE.subtract(x.multiply(x, MC_40), MC_40)
+        val root = sqrt40(oneMinusX2)
+        return if (x.abs() <= BigDecimal("0.7071")) {
+            atanRad40(x.divide(root, MC_40))
+        } else {
+            val mag = halfPi.subtract(atanRad40(root.divide(x.abs(), MC_40)), MC_40)
+            if (x.signum() < 0) mag.negate() else mag
+        }
+    }
+
+    private fun atanRad40(x: BigDecimal): BigDecimal {
+        val sign = x.signum()
+        if (sign == 0) return BigDecimal.ZERO
+        var t = x.abs()
+        val inverted = t > BigDecimal.ONE
+        if (inverted) {
+            t = BigDecimal.ONE.divide(t, MC_40)
+        }
+        repeat(4) {
+            val denom = BigDecimal.ONE.add(sqrt40(BigDecimal.ONE.add(t.multiply(t, MC_40), MC_40)), MC_40)
+            t = t.divide(denom, MC_40)
+        }
+        val t2 = t.multiply(t, MC_40)
+        var power = t
+        var sum = t
+        val eps = BigDecimal("1e-42")
+        for (n in 1..40) {
+            power = power.multiply(t2, MC_40).negate()
+            val term = power.divide(BigDecimal.valueOf((2 * n + 1).toLong()), MC_40)
+            sum = sum.add(term, MC_40)
+            if (term.abs() < eps) break
+        }
+        var res = sum.multiply(BigDecimal.valueOf(16L), MC_40)
+        if (inverted) {
+            res = PI_40.multiply(HALF, MC_40).subtract(res, MC_40)
+        }
+        return if (sign < 0) res.negate() else res
+    }
+
+    private fun radToDeg40(rad: BigDecimal): BigDecimal {
+        return rad.multiply(DEG_180, MC_40).divide(PI_40, MC_40)
     }
 
     private fun normalizeDegrees(deg: BigDecimal): BigDecimal {

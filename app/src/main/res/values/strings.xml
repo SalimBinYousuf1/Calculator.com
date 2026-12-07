@@ -6,12 +6,15 @@
     <!-- Navigation Tabs -->
     <string name="tab_calculator">Calculator</string>
     <string name="tab_converter">Converter</string>
+    <string name="tab_advanced">Advanced</string>
     <string name="tab_history">History</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Top Bar & Common -->
     <string name="cd_back">Back</string>
     <string name="cd_settings">Settings</string>
+    <string name="cd_toggle_dark_mode">Switch to dark theme</string>
+    <string name="cd_toggle_light_mode">Switch to light theme</string>
     <string name="cd_info">About</string>
     <string name="cd_scientific_toggle">Scientific</string>
     <string name="cd_clear_history">Clear History</string>
@@ -40,6 +43,7 @@
     <string name="error_reason_log_positive">Logarithm needs a positive number</string>
     <string name="error_reason_tan_undefined">Tangent is undefined here</string>
     <string name="error_reason_factorial">Factorial needs an integer from 0 to 170</string>
+    <string name="error_reason_combinatorics">Needs integers 0 ≤ r ≤ n</string>
     <string name="error_reason_overflow">Number too large</string>
     <string name="error_reason_underflow">Number too small, shown as 0</string>
     <string name="error_reason_parens">Check parentheses</string>
@@ -72,6 +76,34 @@
     <string name="cd_key_pi">pi</string>
     <string name="cd_key_e">Euler number e</string>
     <string name="cd_key_angle_mode">Toggle degrees or radians</string>
+    <string name="cd_key_2nd">Second functions</string>
+    <string name="cd_key_asin">inverse sine</string>
+    <string name="cd_key_acos">inverse cosine</string>
+    <string name="cd_key_atan">inverse tangent</string>
+    <string name="cd_key_sinh">hyperbolic sine</string>
+    <string name="cd_key_cosh">hyperbolic cosine</string>
+    <string name="cd_key_tanh">hyperbolic tangent</string>
+    <string name="cd_key_asinh">inverse hyperbolic sine</string>
+    <string name="cd_key_acosh">inverse hyperbolic cosine</string>
+    <string name="cd_key_atanh">inverse hyperbolic tangent</string>
+    <string name="cd_key_log2">log base 2</string>
+    <string name="cd_key_log_base">log base y</string>
+    <string name="cd_key_exp10">10 to the x</string>
+    <string name="cd_key_exp2">2 to the x</string>
+    <string name="cd_key_cube">cube</string>
+    <string name="cd_key_yroot">y-th root</string>
+    <string name="cd_key_mod">modulo remainder</string>
+    <string name="cd_key_ncr">combinations nCr</string>
+    <string name="cd_key_npr">permutations nPr</string>
+    <string name="cd_key_ee">scientific exponent E</string>
+    <string name="cd_key_abs">absolute value</string>
+    <string name="cd_key_rand">random number</string>
+    <string name="cd_key_mc">memory clear</string>
+    <string name="cd_key_mplus">memory add</string>
+    <string name="cd_key_mminus">memory subtract</string>
+    <string name="cd_key_mr">memory recall</string>
+    <string name="cd_key_open_paren">open parenthesis</string>
+    <string name="cd_key_close_paren">close parenthesis</string>
 
     <!-- Converter -->
     <string name="converter_title">Converter</string>
@@ -95,6 +127,8 @@
     <string name="refresh_failed_snackbar">Could not update rates. Showing last saved rates from %1$s.</string>
     <string name="rate_history_note">Rate vs %1$s on %2$s</string>
 
+    <string name="all_conversions">All Conversions</string>
+
     <!-- Categories -->
     <string name="cat_length">Length</string>
     <string name="cat_weight">Weight</string>
@@ -105,6 +139,12 @@
     <string name="cat_speed">Speed</string>
     <string name="cat_time">Time</string>
     <string name="cat_data">Data</string>
+    <string name="cat_energy">Energy</string>
+    <string name="cat_power">Power</string>
+    <string name="cat_pressure">Pressure</string>
+    <string name="cat_angle">Angle</string>
+    <string name="cat_frequency">Frequency</string>
+    <string name="cat_force">Force</string>
 
     <!-- Units -->
     <string name="unit_meter">Meter</string>
@@ -210,6 +250,7 @@
     <string name="font_extra_large">Extra Large</string>
 
     <string name="setting_dark_mode">Dark Mode</string>
+    <string name="setting_view_history">Calculation History</string>
     <string name="setting_save_history">Save History</string>
     <string name="setting_history_limit_note">Up to 10,000 entries stored locally</string>
     <string name="setting_clear_history">Clear History</string>

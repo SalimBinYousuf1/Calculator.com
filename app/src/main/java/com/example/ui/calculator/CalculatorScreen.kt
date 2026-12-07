@@ -3,7 +3,6 @@ package com.example.ui.calculator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -32,18 +31,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Functions
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +86,7 @@ import com.example.core.math.AngleMode
 import com.example.core.math.CalcError
 import com.example.data.prefs.CalculatorMode
 import com.example.data.prefs.UserSettings
+import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CalcKey
 import com.example.ui.components.CalcKeyType
 import com.example.ui.components.CircularIconButton
@@ -91,6 +94,7 @@ import com.example.ui.components.SegmentedControl
 import com.example.ui.components.isReduceMotionEnabled
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -106,6 +110,8 @@ fun CalculatorScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = CalcTheme.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     val reduceMotion = isReduceMotionEnabled()
     val focusRequester = remember { FocusRequester() }
@@ -165,7 +171,7 @@ fun CalculatorScreen(
                     event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.Equals -> { viewModel.onEquals(); true }
                     event.key == Key.Backspace -> { viewModel.onBackspace(); true }
                     event.key == Key.Escape -> { viewModel.onAllClear(); true }
-                    event.key == Key.C && !isSci -> { viewModel.onClear(); true }
+                    event.key == Key.C && !isSci -> { viewModel.onAllClear(); true }
                     event.key == Key.Nine && event.isShiftPressed -> { viewModel.onOpenParen(); true }
                     event.key == Key.Zero && event.isShiftPressed -> { viewModel.onCloseParen(); true }
                     event.key == Key.Five && event.isShiftPressed -> { viewModel.onPercent(); true }
@@ -206,7 +212,14 @@ fun CalculatorScreen(
                         resultAlpha = resultAlpha.value,
                         onSwipeDelete = { viewModel.onBackspace() },
                         onToggleAngleMode = { viewModel.toggleAngleMode() },
-                        onCopyDisplay = { copyToClipboard(context, state.displayValue) }
+                        onCopyDisplay = {
+                            if (copyToClipboard(context, state.displayValue)) {
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                                }
+                            }
+                        }
                     )
                 }
                 Box(
@@ -240,7 +253,14 @@ fun CalculatorScreen(
                     resultAlpha = resultAlpha.value,
                     onSwipeDelete = { viewModel.onBackspace() },
                     onToggleAngleMode = { viewModel.toggleAngleMode() },
-                    onCopyDisplay = { copyToClipboard(context, state.displayValue) },
+                    onCopyDisplay = {
+                        if (copyToClipboard(context, state.displayValue)) {
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                            }
+                        }
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 KeypadContainer(
@@ -253,6 +273,13 @@ fun CalculatorScreen(
                 )
             }
         }
+
+        AppSnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
     }
 }
 
@@ -366,9 +393,14 @@ private fun CalculatorDisplayArea(
 
     val displayScrollState = rememberScrollState()
     val exprScrollState = rememberScrollState()
+    val isEnteringPlainDigits = state.expressionText.isEmpty() && !state.justEvaluated && state.activeError == null
 
-    LaunchedEffect(mainText, displayScrollState.maxValue) {
-        displayScrollState.scrollTo(displayScrollState.maxValue)
+    LaunchedEffect(mainText, isEnteringPlainDigits, displayScrollState.maxValue) {
+        if (isEnteringPlainDigits) {
+            displayScrollState.scrollTo(displayScrollState.maxValue)
+        } else {
+            displayScrollState.scrollTo(0)
+        }
     }
 
     LaunchedEffect(secondaryLine, exprScrollState.maxValue) {
@@ -574,6 +606,7 @@ private fun BasicKeypad(
     hapticsEnabled: Boolean,
     viewModel: CalculatorViewModel
 ) {
+    val colors = CalcTheme.colors
     val gap = 12.dp
     Column(
         modifier = Modifier
@@ -583,8 +616,8 @@ private fun BasicKeypad(
         verticalArrangement = Arrangement.spacedBy(gap)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.FUNCTION, { viewModel.onClear() }, Modifier.weight(1f).height(keyHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, testTag = "key_c")
-            CalcKey("+/−", stringResource(R.string.cd_key_plus_minus), CalcKeyType.FUNCTION, { viewModel.onToggleSign() }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, testTag = "key_plus_minus")
+            CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.FUNCTION, { viewModel.onAllClear() }, Modifier.weight(1f).height(keyHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, contentColorOverride = colors.clearBlue, testTag = "key_c")
+            CalcKey("", stringResource(R.string.cd_key_backspace), CalcKeyType.FUNCTION, { viewModel.onBackspace() }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, iconOverride = Icons.AutoMirrored.Outlined.Backspace, contentColorOverride = colors.errorText, testTag = "key_backspace")
             CalcKey("%", stringResource(R.string.cd_key_percent), CalcKeyType.FUNCTION, { viewModel.onPercent() }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, testTag = "key_percent")
             CalcKey("÷", stringResource(R.string.cd_key_divide), CalcKeyType.OPERATOR, { viewModel.onOperator(BinaryOp.DIV) }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, testTag = "key_div")
         }
@@ -673,11 +706,12 @@ private fun ScientificKeypad(
             CalcKey("n!", stringResource(R.string.cd_key_fact), CalcKeyType.SCIENTIFIC, { viewModel.onPostfixOp(PostfixOp.FACTORIAL) }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, testTag = "key_fact")
         }
 
-        // Row 4: C, +/-, %, ÷
+        // Row 4: C, Backspace, %, ÷
+        val colors = CalcTheme.colors
         val sciOpTextStyle = CalcTheme.typography.keyLabelSmall
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.SCIENTIFIC, { viewModel.onClear() }, Modifier.weight(1f).height(keyHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, testTag = "sci_key_c")
-            CalcKey("+/−", stringResource(R.string.cd_key_plus_minus), CalcKeyType.SCIENTIFIC, { viewModel.onToggleSign() }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, testTag = "sci_key_plus_minus")
+            CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.SCIENTIFIC, { viewModel.onAllClear() }, Modifier.weight(1f).height(keyHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, contentColorOverride = colors.clearBlue, testTag = "sci_key_c")
+            CalcKey("", stringResource(R.string.cd_key_backspace), CalcKeyType.SCIENTIFIC, { viewModel.onBackspace() }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, iconOverride = Icons.AutoMirrored.Outlined.Backspace, contentColorOverride = colors.errorText, testTag = "sci_key_backspace")
             CalcKey("%", stringResource(R.string.cd_key_percent), CalcKeyType.SCIENTIFIC, { viewModel.onPercent() }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, testTag = "sci_key_percent")
             CalcKey("÷", stringResource(R.string.cd_key_divide), CalcKeyType.OPERATOR, { viewModel.onOperator(BinaryOp.DIV) }, Modifier.weight(1f).height(keyHeight), hapticsEnabled = hapticsEnabled, textStyleOverride = sciOpTextStyle, testTag = "sci_key_div")
         }
@@ -709,8 +743,8 @@ private fun ScientificKeypad(
     }
 }
 
-private fun copyToClipboard(context: Context, text: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+private fun copyToClipboard(context: Context, text: String): Boolean {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
     cm.setPrimaryClip(ClipData.newPlainText("Calculator Value", text))
-    Toast.makeText(context, context.getString(R.string.copied_toast), Toast.LENGTH_SHORT).show()
+    return true
 }

@@ -3,7 +3,6 @@ package com.example.ui.converter
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,7 +62,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -71,6 +70,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,14 +101,17 @@ import com.example.core.currency.WorldRegion
 import com.example.core.units.UnitCategory
 import com.example.core.units.UnitDef
 import com.example.core.units.UnitTable
+import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CircularIconButton
 import com.example.ui.components.FlagIcon
 import com.example.ui.components.LiquidGlassChip
 import com.example.ui.components.SegmentedControl
-import com.example.ui.components.SilkGlassBackdrop
 import com.example.ui.components.sleekGlassCard
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
+import com.example.ui.theme.PopupSurfaceTheme
+import com.example.ui.theme.asPopup
+import kotlinx.coroutines.launch
 
 @Composable
 fun ConverterScreen(
@@ -124,6 +127,7 @@ fun ConverterScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = CalcTheme.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var pickingFromUnit by remember { mutableStateOf<Boolean?>(null) }
@@ -228,7 +232,12 @@ fun ConverterScreen(
                     onSelectEquivUnit = { viewModel.selectToUnitById(it) },
                     onSwap = { viewModel.swapUnits() },
                     onCopyLine = { line ->
-                        copyLine(context, line)
+                        if (copyLine(context, line)) {
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                            }
+                        }
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -245,8 +254,11 @@ fun ConverterScreen(
                     onSelectPopularTo = { viewModel.selectToCurrency(it) },
                     onSelectPopularFrom = { viewModel.selectFromCurrency(it) },
                     onCopyResult = {
-                        if (state.currencyOutput.isNotEmpty()) {
-                            copyLine(context, state.currencyOutput)
+                        if (state.currencyOutput.isNotEmpty() && copyLine(context, state.currencyOutput)) {
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                            }
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -254,7 +266,7 @@ fun ConverterScreen(
             }
         }
 
-        SnackbarHost(
+        AppSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -391,7 +403,7 @@ private fun UnitConverterContent(
             }
         }
 
-        // All Conversions List Card
+        // All Conversions List Card (5 visible rows, remaining scroll smoothly inside container)
         Text(
             text = stringResource(R.string.all_conversions),
             style = CalcTheme.typography.sectionHeader.copy(fontWeight = FontWeight.SemiBold),
@@ -399,51 +411,64 @@ private fun UnitConverterContent(
             modifier = Modifier.padding(top = 2.dp)
         )
 
-        Column(
+        val equivScrollState = rememberScrollState()
+        LaunchedEffect(state.unitCategory, state.fromUnit.id) {
+            equivScrollState.scrollTo(0)
+        }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 244.dp)
                 .sleekGlassCard(RoundedCornerShape(22.dp))
+                .testTag("equiv_list_container")
         ) {
-            state.equivalenceRows.forEachIndexed { idx, row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clickable { onSelectEquivUnit(row.unitId) }
-                        .padding(start = 16.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = row.text,
-                        style = CalcTheme.typography.rowValue.copy(fontSize = 15.sp),
-                        color = if (row.unitId == state.toUnit.id) colors.accent else colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(equivScrollState)
+            ) {
+                state.equivalenceRows.forEachIndexed { idx, row ->
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .testTag("equiv_row_$idx")
-                    )
-                    IconButton(
-                        onClick = { onCopyLine(row.text) },
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("copy_equiv_$idx")
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clickable { onSelectEquivUnit(row.unitId) }
+                            .padding(start = 16.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ContentCopy,
-                            contentDescription = stringResource(R.string.cd_copy),
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(18.dp)
+                        Text(
+                            text = row.text,
+                            style = CalcTheme.typography.rowValue.copy(fontSize = 15.sp),
+                            color = if (row.unitId == state.toUnit.id) colors.accent else colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("equiv_row_$idx")
+                        )
+                        IconButton(
+                            onClick = { onCopyLine(row.text) },
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("copy_equiv_$idx")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ContentCopy,
+                                contentDescription = stringResource(R.string.cd_copy),
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    if (idx < state.equivalenceRows.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 16.dp),
+                            thickness = 1.dp,
+                            color = colors.divider
                         )
                     }
-                }
-                if (idx < state.equivalenceRows.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 16.dp),
-                        thickness = 1.dp,
-                        color = colors.divider
-                    )
                 }
             }
         }
@@ -789,6 +814,11 @@ private fun ConversionValueCard(
         else -> CalcTheme.typography.displayMainSmall.copy(fontSize = 44.sp, lineHeight = 52.sp)
     }
     val outputScrollState = rememberScrollState()
+    LaunchedEffect(value) {
+        if (!editable) {
+            outputScrollState.scrollTo(0)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -949,7 +979,7 @@ private fun UnitPickerSheet(
     onSelect: (UnitDef) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = CalcTheme.colors
+    val popupColors = CalcTheme.colors.asPopup()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by remember { mutableStateOf("") }
     val units = remember(category, query) {
@@ -961,7 +991,8 @@ private fun UnitPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceTranslucent,
+        containerColor = popupColors.surface,
+        tonalElevation = 0.dp,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Box(
@@ -970,66 +1001,72 @@ private fun UnitPickerSheet(
                     .width(36.dp)
                     .height(5.dp)
                     .clip(CircleShape)
-                    .background(colors.divider)
+                    .background(popupColors.divider)
             )
         }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
-        ) {
-            Text(
-                text = categoryLabel(category),
-                style = CalcTheme.typography.sectionHeader.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textSecondary,
-                modifier = Modifier.padding(bottom = 10.dp)
-            )
-            SearchField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = stringResource(R.string.search_unit)
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 16.dp)
+        PopupSurfaceTheme { colors ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surface)
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp)
             ) {
-                items(units, key = { it.id }) { unit ->
-                    val isSelected = unit.id == selectedUnitId
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 52.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSelect(unit) }
-                            .padding(horizontal = 8.dp, vertical = 12.dp)
-                            .testTag("unit_option_${unit.id}"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = unit.name,
-                            style = CalcTheme.typography.rowTitle,
-                            color = colors.textPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = unit.symbol,
-                            style = CalcTheme.typography.caption,
-                            color = colors.textSecondary,
-                            modifier = Modifier.padding(end = 12.dp)
-                        )
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(20.dp)
+                Text(
+                    text = categoryLabel(category),
+                    style = CalcTheme.typography.sectionHeader.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                SearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = stringResource(R.string.search_unit)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.surface),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    items(units, key = { it.id }) { unit ->
+                        val isSelected = unit.id == selectedUnitId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 52.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSelected) colors.pillGlassTop else colors.surface)
+                                .clickable { onSelect(unit) }
+                                .padding(horizontal = 8.dp, vertical = 12.dp)
+                                .testTag("unit_option_${unit.id}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = unit.name,
+                                style = CalcTheme.typography.rowTitle,
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f)
                             )
+                            Text(
+                                text = unit.symbol,
+                                style = CalcTheme.typography.caption,
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(end = 12.dp)
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
+                        HorizontalDivider(color = colors.divider)
                     }
-                    HorizontalDivider(color = colors.divider)
                 }
             }
         }
@@ -1045,7 +1082,6 @@ private fun CurrencyPickerDialog(
     onToggleFavourite: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = CalcTheme.colors
     var query by remember { mutableStateOf("") }
     var selectedRegion by remember { mutableStateOf(WorldRegion.ALL) }
 
@@ -1062,169 +1098,175 @@ private fun CurrencyPickerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            SilkGlassBackdrop()
-            Column(
+        PopupSurfaceTheme { colors ->
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp)
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
+                    .background(colors.background)
             ) {
-                Row(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .fillMaxSize()
+                        .widthIn(max = 600.dp)
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp)
                 ) {
-                    CircularIconButton(
-                        icon = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.close),
-                        onClick = onDismiss
-                    )
-                    Text(
-                        text = stringResource(R.string.currency_title),
-                        style = CalcTheme.typography.screenTitle,
-                        color = colors.textPrimary
-                    )
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .sleekPillButton(CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        CircularIconButton(
+                            icon = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.close),
+                            onClick = onDismiss
+                        )
                         Text(
-                            text = "${sortedFiltered.size}",
-                            style = CalcTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold),
+                            text = stringResource(R.string.currency_title),
+                            style = CalcTheme.typography.screenTitle,
                             color = colors.textPrimary
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-                SearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = stringResource(R.string.search_currency)
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Region Filter Strip
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    WorldRegion.entries.forEach { region ->
-                        LiquidGlassChip(
-                            label = region.label,
-                            selected = region == selectedRegion,
-                            onClick = { selectedRegion = region },
-                            testTag = "currency_region_${region.name}"
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (sortedFiltered.isEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .sleekGlassCard(RoundedCornerShape(22.dp))
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Public,
-                            contentDescription = null,
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(40.dp)
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = stringResource(R.string.no_matching_countries),
-                            style = CalcTheme.typography.rowTitle,
-                            color = colors.textSecondary,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .sleekGlassCard(RoundedCornerShape(22.dp))
-                            .testTag("currency_picker_list")
-                    ) {
-                        items(sortedFiltered, key = { it.code }) { info ->
-                            val isFav = info.code in favourites
-                            val countries = CountryCurrencyCatalog.countriesFor(info.code)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 58.dp)
-                                    .clickable { onSelect(info.code) }
-                                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
-                                    .testTag("currency_option_${info.code}"),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                FlagIcon(currencyCode = info.code, size = 30.dp)
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = info.name,
-                                        style = CalcTheme.typography.rowTitle,
-                                        color = if (info.code == selectedCode) colors.accent else colors.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (countries.isNotEmpty()) {
-                                        Text(
-                                            text = countries,
-                                            style = CalcTheme.typography.caption.copy(fontSize = 12.sp),
-                                            color = colors.textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .sleekPillButton(CircleShape)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = info.code,
-                                        style = CalcTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold),
-                                        color = colors.textPrimary
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { onToggleFavourite(info.code) },
-                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isFav) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                                        contentDescription = null,
-                                        tint = if (isFav) colors.accent else colors.textSecondary
-                                    )
-                                }
-                            }
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 58.dp),
-                                color = colors.divider
+                        Box(
+                            modifier = Modifier
+                                .sleekPillButton(CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "${sortedFiltered.size}",
+                                style = CalcTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SearchField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = stringResource(R.string.search_currency)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Region Filter Strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        WorldRegion.entries.forEach { region ->
+                            LiquidGlassChip(
+                                label = region.label,
+                                selected = region == selectedRegion,
+                                onClick = { selectedRegion = region },
+                                testTag = "currency_region_${region.name}"
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (sortedFiltered.isEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .sleekGlassCard(RoundedCornerShape(22.dp))
+                                .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Public,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = stringResource(R.string.no_matching_countries),
+                                style = CalcTheme.typography.rowTitle,
+                                color = colors.textSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .sleekGlassCard(RoundedCornerShape(22.dp))
+                                .testTag("currency_picker_list")
+                        ) {
+                            items(sortedFiltered, key = { it.code }) { info ->
+                                val isFav = info.code in favourites
+                                val countries = CountryCurrencyCatalog.countriesFor(info.code)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 58.dp)
+                                        .background(colors.surfaceGlassTop)
+                                        .clickable { onSelect(info.code) }
+                                        .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
+                                        .testTag("currency_option_${info.code}"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FlagIcon(currencyCode = info.code, size = 30.dp)
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = info.name,
+                                            style = CalcTheme.typography.rowTitle,
+                                            color = if (info.code == selectedCode) colors.accent else colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (countries.isNotEmpty()) {
+                                            Text(
+                                                text = countries,
+                                                style = CalcTheme.typography.caption.copy(fontSize = 12.sp),
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .sleekPillButton(CircleShape)
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = info.code,
+                                            style = CalcTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold),
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onToggleFavourite(info.code) },
+                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isFav) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                                            contentDescription = null,
+                                            tint = if (isFav) colors.accent else colors.textSecondary
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 58.dp),
+                                    color = colors.divider
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -1305,8 +1347,8 @@ private fun categoryLabel(category: UnitCategory): String = when (category) {
     UnitCategory.FORCE -> stringResource(R.string.cat_force)
 }
 
-internal fun copyLine(context: Context, line: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+internal fun copyLine(context: Context, line: String): Boolean {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
     cm.setPrimaryClip(ClipData.newPlainText("Conversion", line))
-    Toast.makeText(context, context.getString(R.string.copied_toast), Toast.LENGTH_SHORT).show()
+    return true
 }

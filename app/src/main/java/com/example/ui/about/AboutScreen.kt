@@ -52,6 +52,7 @@ import com.example.ui.components.AppIconBadge
 import com.example.ui.components.CircularIconButton
 import com.example.ui.components.sleekGlassCard
 import com.example.ui.theme.CalcTheme
+import com.example.ui.theme.PopupSurfaceTheme
 
 @Composable
 fun AboutScreen(
@@ -218,59 +219,73 @@ fun AboutScreen(
     }
 
     if (showPercentHelp) {
-        AlertDialog(
-            onDismissRequest = { showPercentHelp = false },
-            containerColor = colors.surfaceTranslucent,
-            title = {
-                Text(
-                    text = stringResource(R.string.about_help_percent),
-                    style = CalcTheme.typography.screenTitle,
-                    color = colors.textPrimary
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("200 + 10% = 220", style = CalcTheme.typography.rowValue, color = colors.textPrimary)
-                    Text("200 − 10% = 180", style = CalcTheme.typography.rowValue, color = colors.textPrimary)
-                    Text("200 × 10% = 20", style = CalcTheme.typography.rowValue, color = colors.textPrimary)
-                    Text("200 ÷ 10% = 2,000", style = CalcTheme.typography.rowValue, color = colors.textPrimary)
-                    Text("50% = 0.5", style = CalcTheme.typography.rowValue, color = colors.textPrimary)
+        PopupSurfaceTheme { popupColors ->
+            AlertDialog(
+                onDismissRequest = { showPercentHelp = false },
+                containerColor = popupColors.surface,
+                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(24.dp),
+                title = {
+                    Text(
+                        text = stringResource(R.string.about_help_percent),
+                        style = CalcTheme.typography.screenTitle,
+                        color = popupColors.textPrimary
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("200 + 10% = 220", style = CalcTheme.typography.rowValue, color = popupColors.textPrimary)
+                        Text("200 − 10% = 180", style = CalcTheme.typography.rowValue, color = popupColors.textPrimary)
+                        Text("200 × 10% = 20", style = CalcTheme.typography.rowValue, color = popupColors.textPrimary)
+                        Text("200 ÷ 10% = 2,000", style = CalcTheme.typography.rowValue, color = popupColors.textPrimary)
+                        Text("50% = 0.5", style = CalcTheme.typography.rowValue, color = popupColors.textPrimary)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { showPercentHelp = false },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.close), color = popupColors.accent)
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showPercentHelp = false }) {
-                    Text(stringResource(R.string.close), color = colors.accent)
-                }
-            }
-        )
+            )
+        }
     }
 
     if (showLicenses) {
-        AlertDialog(
-            onDismissRequest = { showLicenses = false },
-            containerColor = colors.surfaceTranslucent,
-            title = {
-                Text(
-                    text = stringResource(R.string.about_licenses),
-                    style = CalcTheme.typography.screenTitle,
-                    color = colors.textPrimary
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PopupSurfaceTheme { popupColors ->
+            AlertDialog(
+                onDismissRequest = { showLicenses = false },
+                containerColor = popupColors.surface,
+                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(24.dp),
+                title = {
                     Text(
-                        text = "• Inter Font Family — SIL Open Font License 1.1\n• AndroidX & Jetpack Compose — Apache License 2.0\n• OkHttp — Apache License 2.0\n• Frankfurter / ECB Rates — MIT License\n• Vector Currency Flags — MIT License",
-                        style = CalcTheme.typography.caption,
-                        color = colors.textPrimary
+                        text = stringResource(R.string.about_licenses),
+                        style = CalcTheme.typography.screenTitle,
+                        color = popupColors.textPrimary
                     )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "• Inter Font Family — SIL Open Font License 1.1\n• AndroidX & Jetpack Compose — Apache License 2.0\n• OkHttp — Apache License 2.0\n• Frankfurter / ECB Rates — MIT License\n• Vector Currency Flags — MIT License",
+                            style = CalcTheme.typography.caption,
+                            color = popupColors.textPrimary
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { showLicenses = false },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.close), color = popupColors.accent)
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLicenses = false }) {
-                    Text(stringResource(R.string.close), color = colors.accent)
-                }
-            }
-        )
+            )
+        }
     }
 }
 

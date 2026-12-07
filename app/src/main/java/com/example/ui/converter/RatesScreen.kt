@@ -31,11 +31,13 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,12 +53,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.currency.CountryCurrencyCatalog
 import com.example.core.currency.WorldRegion
+import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CircularIconButton
 import com.example.ui.components.FlagIcon
 import com.example.ui.components.LiquidGlassChip
 import com.example.ui.components.sleekGlassCard
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
+import kotlinx.coroutines.launch
 import java.math.RoundingMode
 
 @Composable
@@ -68,6 +72,8 @@ fun RatesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = CalcTheme.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     var expandedCode by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var selectedRegion by remember { mutableStateOf(WorldRegion.ALL) }
@@ -78,7 +84,7 @@ fun RatesScreen(
             .sortedBy { it.code }
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
@@ -89,7 +95,7 @@ fun RatesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp)
-                .align(Alignment.CenterHorizontally)
+                .align(Alignment.TopCenter)
         ) {
             Row(
                 modifier = Modifier
@@ -242,7 +248,14 @@ fun RatesScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     IconButton(
-                                        onClick = { copyLine(context, rateLine) },
+                                        onClick = {
+                                            if (copyLine(context, rateLine)) {
+                                                scope.launch {
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                    snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                                                }
+                                            }
+                                        },
                                         modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     ) {
                                         Icon(
@@ -265,5 +278,12 @@ fun RatesScreen(
                 }
             }
         }
+
+        AppSnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
     }
 }

@@ -1,6 +1,11 @@
 package com.example.ui.theme
 
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -8,11 +13,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.node.DelegatableNode
 import com.example.data.prefs.AppThemeMode
 import com.example.data.prefs.DisplayStyle
 import com.example.data.prefs.FontSizeOption
 
 val LocalDisplayStyle = staticCompositionLocalOf { DisplayStyle.MODERN }
+val LocalPopupSurface = staticCompositionLocalOf { false }
+
+private object NoIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode {
+        return object : Modifier.Node() {}
+    }
+
+    override fun hashCode(): Int = -1
+
+    override fun equals(other: Any?): Boolean = other === this
+}
 
 object CalcTheme {
     val colors: CalcColors
@@ -21,8 +39,75 @@ object CalcTheme {
         @Composable get() = LocalCalcTypography.current
     val displayStyle: DisplayStyle
         @Composable get() = LocalDisplayStyle.current
+    val isPopupSurface: Boolean
+        @Composable get() = LocalPopupSurface.current
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PopupSurfaceTheme(
+    content: @Composable (CalcColors) -> Unit
+) {
+    val popupColors = CalcTheme.colors.asPopup()
+    val popupScheme = if (popupColors.isDark) {
+        darkColorScheme(
+            primary = popupColors.accent,
+            onPrimary = popupColors.segmentActiveText,
+            background = popupColors.background,
+            onBackground = popupColors.textPrimary,
+            surface = popupColors.surface,
+            onSurface = popupColors.textPrimary,
+            surfaceVariant = popupColors.pillGlassTop,
+            onSurfaceVariant = popupColors.textSecondary,
+            surfaceContainerLowest = popupColors.background,
+            surfaceContainerLow = popupColors.surface,
+            surfaceContainer = popupColors.surface,
+            surfaceContainerHigh = popupColors.surfaceGlassTop,
+            surfaceContainerHighest = popupColors.pillGlassTop,
+            outline = popupColors.glassHighlight,
+            outlineVariant = popupColors.divider,
+            error = popupColors.errorText
+        )
+    } else {
+        lightColorScheme(
+            primary = popupColors.accent,
+            onPrimary = popupColors.surface,
+            background = popupColors.background,
+            onBackground = popupColors.textPrimary,
+            surface = popupColors.surface,
+            onSurface = popupColors.textPrimary,
+            surfaceVariant = popupColors.pillGlassTop,
+            onSurfaceVariant = popupColors.textSecondary,
+            surfaceContainerLowest = popupColors.surface,
+            surfaceContainerLow = popupColors.surface,
+            surfaceContainer = popupColors.surface,
+            surfaceContainerHigh = popupColors.surfaceGlassTop,
+            surfaceContainerHighest = popupColors.pillGlassTop,
+            outline = popupColors.glassHighlight,
+            outlineVariant = popupColors.divider,
+            error = popupColors.errorText
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalCalcColors provides popupColors,
+        LocalPopupSurface provides true
+    ) {
+        MaterialTheme(
+            colorScheme = popupScheme,
+            typography = MaterialTypography
+        ) {
+            CompositionLocalProvider(
+                LocalIndication provides NoIndication,
+                LocalRippleConfiguration provides null
+            ) {
+                content(popupColors)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculatorTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
@@ -80,8 +165,13 @@ fun CalculatorTheme(
     ) {
         MaterialTheme(
             colorScheme = materialColorScheme,
-            typography = MaterialTypography,
-            content = content
-        )
+            typography = MaterialTypography
+        ) {
+            CompositionLocalProvider(
+                LocalIndication provides NoIndication,
+                LocalRippleConfiguration provides null,
+                content = content
+            )
+        }
     }
 }

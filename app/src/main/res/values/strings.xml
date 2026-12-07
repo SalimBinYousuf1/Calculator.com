@@ -104,6 +104,7 @@
     <string name="cd_key_mr">memory recall</string>
     <string name="cd_key_open_paren">open parenthesis</string>
     <string name="cd_key_close_paren">close parenthesis</string>
+    <string name="cd_key_ans">previous answer</string>
 
     <!-- Converter -->
     <string name="converter_title">Converter</string>

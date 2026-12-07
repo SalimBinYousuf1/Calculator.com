@@ -49,7 +49,6 @@ import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -82,11 +81,13 @@ import com.example.data.prefs.DefaultCategorySetting
 import com.example.data.prefs.DisplayStyle
 import com.example.data.prefs.FontSizeOption
 import com.example.ui.components.AppIconBadge
+import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CircularIconButton
 import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.sleekGlassCard
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
+import com.example.ui.theme.PopupSurfaceTheme
 import java.text.DateFormat
 import java.util.Date
 
@@ -434,7 +435,7 @@ fun SettingsScreen(
             }
         }
 
-        SnackbarHost(
+        AppSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -656,53 +657,60 @@ private fun OptionPickerDialog(
         )
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfaceTranslucent,
-        title = {
-            Text(
-                text = title,
-                style = CalcTheme.typography.screenTitle,
-                color = colors.textPrimary
-            )
-        },
-        text = {
-            Column {
-                options.forEach { (label, selected, onSelect) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                onSelect()
-                                onDismiss()
-                            }
-                            .padding(horizontal = 8.dp, vertical = 12.dp)
-                            .testTag("picker_option_$label"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = label,
-                            style = CalcTheme.typography.rowTitle,
-                            color = colors.textPrimary
-                        )
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = colors.accent
+    PopupSurfaceTheme { popupColors ->
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = popupColors.surface,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = title,
+                    style = CalcTheme.typography.screenTitle,
+                    color = popupColors.textPrimary
+                )
+            },
+            text = {
+                Column {
+                    options.forEach { (label, selected, onSelect) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onSelect()
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 8.dp, vertical = 12.dp)
+                                .testTag("picker_option_$label"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = label,
+                                style = CalcTheme.typography.rowTitle,
+                                color = popupColors.textPrimary
                             )
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = popupColors.accent
+                                )
+                            }
                         }
                     }
                 }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                ) {
+                    Text(stringResource(R.string.close), color = popupColors.textSecondary)
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close), color = colors.textSecondary)
-            }
-        }
-    )
+        )
+    }
 }

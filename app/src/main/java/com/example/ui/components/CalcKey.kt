@@ -13,7 +13,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -60,6 +63,8 @@ fun CalcKey(
     isActive: Boolean = false,
     cornerRadiusOverride: Dp? = null,
     textStyleOverride: TextStyle? = null,
+    iconOverride: ImageVector? = null,
+    contentColorOverride: Color? = null,
     testTag: String? = null
 ) {
     val colors = CalcTheme.colors
@@ -108,7 +113,7 @@ fun CalcKey(
         label = "key_bot_bg"
     )
 
-    val textColor = when {
+    val textColor = contentColorOverride ?: when {
         isOperator -> Color.White
         isActive -> colors.segmentActiveText
         else -> colors.textPrimary
@@ -198,12 +203,21 @@ fun CalcKey(
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            style = textStyle,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Clip
-        )
+        if (iconOverride != null) {
+            Icon(
+                imageVector = iconOverride,
+                contentDescription = null,
+                tint = textColor,
+                modifier = Modifier.size(24.dp)
+            )
+        } else {
+            Text(
+                text = label,
+                style = textStyle,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Clip
+            )
+        }
     }
 }

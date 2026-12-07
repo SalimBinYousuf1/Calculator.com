@@ -3,7 +3,7 @@ package com.example.ui.history
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,7 +38,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -68,12 +67,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.HistoryEntity
+import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CircularIconButton
 import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.SegmentedControl
 import com.example.ui.components.sleekGlassCard
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
+import com.example.ui.theme.PopupSurfaceTheme
+import com.example.ui.theme.asPopup
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -223,8 +225,22 @@ fun HistoryScreen(
                                     HistoryRowItem(
                                         entry = entry,
                                         onClick = { onSelectEntry(entry) },
-                                        onCopyResult = { copyText(context, entry.displayResult) },
-                                        onCopyExpression = { copyText(context, entry.expression) },
+                                        onCopyResult = {
+                                            if (copyText(context, entry.displayResult)) {
+                                                scope.launch {
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                    snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                                                }
+                                            }
+                                        },
+                                        onCopyExpression = {
+                                            if (copyText(context, entry.expression)) {
+                                                scope.launch {
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                    snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                                                }
+                                            }
+                                        },
                                         onDelete = {
                                             viewModel.deleteEntry(entry)
                                             scope.launch {
@@ -286,7 +302,7 @@ fun HistoryScreen(
             }
         }
 
-        SnackbarHost(
+        AppSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -401,31 +417,39 @@ private fun HistoryRowItem(
                 }
             }
 
+            val popupColors = colors.asPopup()
             DropdownMenu(
                 expanded = showMenu,
-                onDismissRequest = { showMenu = false }
+                onDismissRequest = { showMenu = false },
+                containerColor = popupColors.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, popupColors.glassHighlight)
             ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.copy_result)) },
-                    onClick = {
-                        showMenu = false
-                        onCopyResult()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.copy_expression)) },
-                    onClick = {
-                        showMenu = false
-                        onCopyExpression()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.delete), color = colors.errorText) },
-                    onClick = {
-                        showMenu = false
-                        onDelete()
-                    }
-                )
+                PopupSurfaceTheme { pColors ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.copy_result), color = pColors.textPrimary) },
+                        onClick = {
+                            showMenu = false
+                            onCopyResult()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.copy_expression), color = pColors.textPrimary) },
+                        onClick = {
+                            showMenu = false
+                            onCopyExpression()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete), color = pColors.errorText) },
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        }
+                    )
+                }
             }
         }
     }
@@ -460,8 +484,8 @@ private fun isSameDay(a: Calendar, b: Calendar): Boolean =
 private fun formatTime(epochMs: Long): String =
     DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMs))
 
-private fun copyText(context: Context, text: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+private fun copyText(context: Context, text: String): Boolean {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
     cm.setPrimaryClip(ClipData.newPlainText("Calculator", text))
-    Toast.makeText(context, context.getString(R.string.copied_toast), Toast.LENGTH_SHORT).show()
+    return true
 }

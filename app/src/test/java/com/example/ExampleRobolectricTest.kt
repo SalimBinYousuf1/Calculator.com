@@ -326,4 +326,39 @@ class ExampleRobolectricTest {
         }
         assertEquals(AppThemeMode.DARK, runBlocking { app.container.settingsStore.settings.first().theme })
     }
+
+    @Test
+    fun keypadDeleteOneByOne_blueCClearsAll_andNoPlusMinusButton() {
+        ensureBasicMode()
+
+        // +/- button is removed and replaced with delete button
+        composeRule.onNodeWithTag("key_plus_minus").assertDoesNotExist()
+        composeRule.onNodeWithTag("key_backspace").assertIsDisplayed()
+
+        // Enter 12 + 34, delete one by one: 34 -> 3 -> + -> 12
+        composeRule.onNodeWithTag("key_1").performClick()
+        composeRule.onNodeWithTag("key_2").performClick()
+        composeRule.onNodeWithTag("key_add").performClick()
+        composeRule.onNodeWithTag("key_3").performClick()
+        composeRule.onNodeWithTag("key_4").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("key_backspace").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calculator_expression_text", useUnmergedTree = true)
+            .assertTextEquals("12 + 3")
+
+        composeRule.onNodeWithTag("key_backspace").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calculator_expression_text", useUnmergedTree = true)
+            .assertTextEquals("12 +")
+
+        // Single tap on 'C' deletes all at once
+        composeRule.onNodeWithTag("key_c").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
+            .assertTextEquals("0")
+        composeRule.onNodeWithTag("calculator_expression_text", useUnmergedTree = true)
+            .assertTextEquals("")
+    }
 }

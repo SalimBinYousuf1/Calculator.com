@@ -3,7 +3,6 @@ package com.example.ui.calculator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -31,14 +30,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,11 +74,13 @@ import com.example.core.expression.PrefixFunc
 import com.example.core.math.AngleMode
 import com.example.core.math.CalcError
 import com.example.data.prefs.UserSettings
+import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CalcKey
 import com.example.ui.components.CalcKeyType
 import com.example.ui.components.isReduceMotionEnabled
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -89,6 +93,8 @@ fun AdvancedCalculatorScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     val reduceMotion = isReduceMotionEnabled()
 
@@ -149,7 +155,14 @@ fun AdvancedCalculatorScreen(
                     resultAlpha = resultAlpha.value,
                     onSwipeDelete = { viewModel.onBackspace() },
                     onToggleAngleMode = { viewModel.toggleAngleMode() },
-                    onCopyDisplay = { copyAdvToClipboard(context, state.displayValue) },
+                    onCopyDisplay = {
+                        if (copyAdvToClipboard(context, state.displayValue)) {
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                            }
+                        }
+                    },
                     modifier = Modifier.weight(1f, fill = false)
                 )
 
@@ -180,7 +193,14 @@ fun AdvancedCalculatorScreen(
                     resultAlpha = resultAlpha.value,
                     onSwipeDelete = { viewModel.onBackspace() },
                     onToggleAngleMode = { viewModel.toggleAngleMode() },
-                    onCopyDisplay = { copyAdvToClipboard(context, state.displayValue) }
+                    onCopyDisplay = {
+                        if (copyAdvToClipboard(context, state.displayValue)) {
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
+                            }
+                        }
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -194,6 +214,13 @@ fun AdvancedCalculatorScreen(
                 )
             }
         }
+
+        AppSnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
     }
 }
 
@@ -242,9 +269,14 @@ private fun AdvancedDisplayHeader(
 
     val displayScrollState = rememberScrollState()
     val exprScrollState = rememberScrollState()
+    val isEnteringPlainDigits = state.expressionText.isEmpty() && !state.justEvaluated && state.activeError == null
 
-    LaunchedEffect(mainText, displayScrollState.maxValue) {
-        displayScrollState.scrollTo(displayScrollState.maxValue)
+    LaunchedEffect(mainText, isEnteringPlainDigits, displayScrollState.maxValue) {
+        if (isEnteringPlainDigits) {
+            displayScrollState.scrollTo(displayScrollState.maxValue)
+        } else {
+            displayScrollState.scrollTo(0)
+        }
     }
     LaunchedEffect(secondaryLine, exprScrollState.maxValue) {
         if (errorReason == null && !state.historyMismatchNotice) {
@@ -454,6 +486,7 @@ private fun LandscapeTenColumnKeypad(
     hapticsEnabled: Boolean,
     viewModel: CalculatorViewModel
 ) {
+    val colors = CalcTheme.colors
     val is2nd = state.secondFunctionMode
     val angleLabel = if (state.angleMode == AngleMode.DEG) {
         stringResource(R.string.angle_deg)
@@ -468,7 +501,7 @@ private fun LandscapeTenColumnKeypad(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-        // Row 1: ( ) mc m+ m- mr | C +/- % ÷
+        // Row 1: ( ) mc m+ m- mr | C Del % ÷
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             AdvSciKey("(", stringResource(R.string.cd_key_open_paren), { viewModel.onOpenParen() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_open_paren")
             AdvSciKey(")", stringResource(R.string.cd_key_close_paren), { viewModel.onCloseParen() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_close_paren")
@@ -479,8 +512,8 @@ private fun LandscapeTenColumnKeypad(
 
             Spacer(modifier = Modifier.width(3.dp))
 
-            CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.FUNCTION, { viewModel.onClear() }, Modifier.weight(1f).height(rowHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, textStyleOverride = digitStyle, testTag = "adv_key_c")
-            CalcKey("+/−", stringResource(R.string.cd_key_plus_minus), CalcKeyType.FUNCTION, { viewModel.onToggleSign() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, textStyleOverride = digitStyle, testTag = "adv_key_plus_minus")
+            CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.FUNCTION, { viewModel.onAllClear() }, Modifier.weight(1f).height(rowHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, textStyleOverride = digitStyle, contentColorOverride = colors.clearBlue, testTag = "adv_key_c")
+            CalcKey("", stringResource(R.string.cd_key_backspace), CalcKeyType.FUNCTION, { viewModel.onBackspace() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, iconOverride = Icons.AutoMirrored.Outlined.Backspace, contentColorOverride = colors.errorText, testTag = "adv_key_backspace")
             CalcKey("%", stringResource(R.string.cd_key_percent), CalcKeyType.FUNCTION, { viewModel.onPercent() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, textStyleOverride = digitStyle, testTag = "adv_key_percent")
             CalcKey("÷", stringResource(R.string.cd_key_divide), CalcKeyType.OPERATOR, { viewModel.onOperator(BinaryOp.DIV) }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, textStyleOverride = digitStyle, testTag = "adv_key_div")
         }
@@ -530,7 +563,7 @@ private fun LandscapeTenColumnKeypad(
                 textStyle = sciStyle,
                 testTag = "adv_key_10x_logbase"
             )
-            AdvSciKey("⌫", stringResource(R.string.cd_key_backspace), { viewModel.onBackspace() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_backspace")
+            AdvSciKey("Ans", stringResource(R.string.cd_key_ans), { viewModel.onAns() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_ans")
 
             Spacer(modifier = Modifier.width(3.dp))
 
@@ -720,7 +753,7 @@ private fun PortraitFallbackAdvancedKeypad(
             AdvSciKey(if (is2nd) "ʸ√x" else "xʸ", stringResource(if (is2nd) R.string.cd_key_yroot else R.string.cd_key_pow), { viewModel.onOperator(if (is2nd) BinaryOp.YROOT else BinaryOp.POW) }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_pow_yroot")
             AdvSciKey(if (is2nd) "2ˣ" else "eˣ", stringResource(if (is2nd) R.string.cd_key_exp2 else R.string.cd_key_exp), { viewModel.onPrefixFunction(if (is2nd) PrefixFunc.EXP2 else PrefixFunc.EXP) }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_exp_2x")
             AdvSciKey(if (is2nd) "logᵧ" else "10ˣ", stringResource(if (is2nd) R.string.cd_key_log_base else R.string.cd_key_exp10), { if (is2nd) viewModel.onOperator(BinaryOp.LOG_BASE) else viewModel.onPrefixFunction(PrefixFunc.EXP10) }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_10x_logbase")
-            AdvSciKey("⌫", stringResource(R.string.cd_key_backspace), { viewModel.onBackspace() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_backspace")
+            AdvSciKey("Ans", stringResource(R.string.cd_key_ans), { viewModel.onAns() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled, radius, sciStyle, testTag = "adv_key_ans")
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -753,9 +786,10 @@ private fun PortraitFallbackAdvancedKeypad(
         Spacer(modifier = Modifier.height(2.dp))
 
         // Standard 5 rows × 4 cols
+        val colors = CalcTheme.colors
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.FUNCTION, { viewModel.onClear() }, Modifier.weight(1f).height(rowHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, textStyleOverride = digitStyle, testTag = "adv_key_c")
-            CalcKey("+/−", stringResource(R.string.cd_key_plus_minus), CalcKeyType.FUNCTION, { viewModel.onToggleSign() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, textStyleOverride = digitStyle, testTag = "adv_key_plus_minus")
+            CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.FUNCTION, { viewModel.onAllClear() }, Modifier.weight(1f).height(rowHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, textStyleOverride = digitStyle, contentColorOverride = colors.clearBlue, testTag = "adv_key_c")
+            CalcKey("", stringResource(R.string.cd_key_backspace), CalcKeyType.FUNCTION, { viewModel.onBackspace() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, iconOverride = Icons.AutoMirrored.Outlined.Backspace, contentColorOverride = colors.errorText, testTag = "adv_key_backspace")
             CalcKey("%", stringResource(R.string.cd_key_percent), CalcKeyType.FUNCTION, { viewModel.onPercent() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, textStyleOverride = digitStyle, testTag = "adv_key_percent")
             CalcKey("÷", stringResource(R.string.cd_key_divide), CalcKeyType.OPERATOR, { viewModel.onOperator(BinaryOp.DIV) }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, textStyleOverride = digitStyle, testTag = "adv_key_div")
         }
@@ -811,8 +845,8 @@ private fun AdvSciKey(
     )
 }
 
-private fun copyAdvToClipboard(context: Context, text: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+private fun copyAdvToClipboard(context: Context, text: String): Boolean {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
     cm.setPrimaryClip(ClipData.newPlainText("Calculator Value", text))
-    Toast.makeText(context, context.getString(R.string.copied_toast), Toast.LENGTH_SHORT).show()
+    return true
 }

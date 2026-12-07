@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +41,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.CalcTheme
+import com.example.ui.theme.PopupSurfaceTheme
 
 @Composable
 fun isReduceMotionEnabled(): Boolean {
@@ -144,6 +149,24 @@ fun Modifier.sleekGlassCard(
     elevation: Dp = 8.dp
 ): Modifier {
     val colors = CalcTheme.colors
+    val isPopup = CalcTheme.isPopupSurface
+    if (isPopup) {
+        return this
+            .shadow(
+                elevation = elevation,
+                shape = shape,
+                clip = false,
+                ambientColor = colors.softShadow,
+                spotColor = colors.softShadow
+            )
+            .clip(shape)
+            .background(colors.surfaceGlassTop)
+            .border(
+                width = 1.dp,
+                color = colors.glassHighlight,
+                shape = shape
+            )
+    }
     return this
         .shadow(
             elevation = elevation,
@@ -184,6 +207,24 @@ fun Modifier.sleekPillButton(
     shape: Shape = CircleShape
 ): Modifier {
     val colors = CalcTheme.colors
+    val isPopup = CalcTheme.isPopupSurface
+    if (isPopup) {
+        return this
+            .shadow(
+                elevation = 4.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = colors.softShadow,
+                spotColor = colors.softShadow
+            )
+            .clip(shape)
+            .background(colors.pillGlassTop)
+            .border(
+                width = 1.dp,
+                color = colors.glassHighlight,
+                shape = shape
+            )
+    }
     return this
         .shadow(
             elevation = 5.dp,
@@ -227,6 +268,7 @@ fun LiquidGlassChip(
     testTag: String? = null
 ) {
     val colors = CalcTheme.colors
+    val isPopup = CalcTheme.isPopupSurface
     Box(
         modifier = modifier
             .height(36.dp)
@@ -237,8 +279,8 @@ fun LiquidGlassChip(
                         .clip(CircleShape)
                         .background(colors.segmentActive)
                         .border(
-                            width = 0.7.dp,
-                            color = Color.White.copy(alpha = if (colors.isDark) 0.40f else 0.18f),
+                            width = 0.8.dp,
+                            color = if (isPopup) colors.divider else Color.White.copy(alpha = if (colors.isDark) 0.40f else 0.18f),
                             shape = CircleShape
                         )
                 } else {
@@ -667,6 +709,88 @@ fun AppIconBadge(
 }
 
 @Composable
+fun AppSnackbarHost(
+    hostState: SnackbarHostState,
+    modifier: Modifier = Modifier
+) {
+    SnackbarHost(
+        hostState = hostState,
+        modifier = modifier
+    ) { snackbarData ->
+        PopupSurfaceTheme { popupColors ->
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = popupColors.surface,
+                contentColor = popupColors.textPrimary,
+                shadowElevation = 10.dp,
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.dp, popupColors.glassHighlight),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .padding(horizontal = 4.dp)
+                    .testTag("app_snackbar")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(22.dp)
+                            .clip(CircleShape)
+                            .background(popupColors.accent)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = snackbarData.visuals.message,
+                        style = CalcTheme.typography.rowTitle.copy(
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = popupColors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val actionLabel = snackbarData.visuals.actionLabel
+                    if (actionLabel != null) {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+                                .clip(CircleShape)
+                                .background(popupColors.accent)
+                                .clickable(
+                                    role = Role.Button,
+                                    onClick = { snackbarData.performAction() }
+                                )
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .testTag("app_snackbar_action"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = actionLabel,
+                                style = CalcTheme.typography.segmentLabel.copy(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun ConfirmDialog(
     message: String,
     confirmLabel: String,
@@ -674,39 +798,46 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = CalcTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfaceTranslucent,
-        text = {
-            Text(
-                text = message,
-                style = CalcTheme.typography.rowTitle,
-                color = colors.textPrimary
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                modifier = Modifier.testTag("dialog_confirm_button")
-            ) {
+    PopupSurfaceTheme { popupColors ->
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = popupColors.surface,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(24.dp),
+            text = {
                 Text(
-                    text = confirmLabel,
-                    color = if (isDestructive) colors.errorText else colors.accent,
-                    fontWeight = FontWeight.SemiBold
+                    text = message,
+                    style = CalcTheme.typography.rowTitle,
+                    color = popupColors.textPrimary
                 )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onConfirm,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("dialog_confirm_button")
+                ) {
+                    Text(
+                        text = confirmLabel,
+                        color = if (isDestructive) popupColors.errorText else popupColors.accent,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("dialog_cancel_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        color = popupColors.textSecondary
+                    )
+                }
             }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("dialog_cancel_button")
-            ) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    color = colors.textSecondary
-                )
-            }
-        }
-    )
+        )
+    }
 }

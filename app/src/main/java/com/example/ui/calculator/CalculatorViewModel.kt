@@ -157,6 +157,22 @@ class CalculatorViewModel(
         refreshDisplay(triggerFade = false)
     }
 
+    fun onAns() {
+        val ans = lastResult ?: BigDecimal.ZERO
+        if (_uiState.value.activeError != null || _uiState.value.justEvaluated) {
+            clearAllInternal()
+        }
+        flushCurrentNumber()
+        val rawAns = ans.stripTrailingZeros().toPlainString()
+        if (ans.signum() < 0) {
+            tokens.add(CalcToken.UnaryMinus)
+            tokens.add(CalcToken.Number(rawAns.removePrefix("-")))
+        } else {
+            tokens.add(CalcToken.Number(rawAns))
+        }
+        refreshDisplay(triggerFade = false)
+    }
+
     private fun updateMemory(value: BigDecimal) {
         val normalized = if (value.compareTo(BigDecimal.ZERO) == 0) BigDecimal.ZERO else value.stripTrailingZeros()
         memoryValue = normalized
@@ -300,7 +316,12 @@ class CalculatorViewModel(
     }
 
     fun onBackspace() {
-        if (_uiState.value.activeError != null || _uiState.value.justEvaluated) return
+        if (_uiState.value.activeError != null) {
+            _uiState.update { it.copy(activeError = null, underflowNotice = false) }
+        }
+        if (_uiState.value.justEvaluated) {
+            _uiState.update { it.copy(justEvaluated = false) }
+        }
         if (currentNumber.isNotEmpty()) {
             currentNumber = currentNumber.dropLast(1)
             if (currentNumber == "-") currentNumber = ""
@@ -309,6 +330,12 @@ class CalculatorViewModel(
             if (popped is CalcToken.Number && popped.raw.length > 1) {
                 currentNumber = popped.raw.dropLast(1)
                 if (currentNumber == "-") currentNumber = ""
+            } else {
+                val tail = tokens.lastOrNull()
+                if (tail is CalcToken.Number) {
+                    tokens.removeAt(tokens.lastIndex)
+                    currentNumber = tail.raw
+                }
             }
         }
         refreshDisplay(triggerFade = false)

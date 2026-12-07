@@ -1,0 +1,6 @@
+{
+  "name": "Calculator",
+  "description": "Offline Basic and Scientific Calculator with Unit and Currency Converters, History, and Settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

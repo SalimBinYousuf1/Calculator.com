@@ -1,0 +1,712 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.ui.theme.CalcTheme
+
+@Composable
+fun isReduceMotionEnabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        try {
+            val scale = android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+            scale == 0f
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
+
+@Composable
+fun SilkGlassBackdrop(modifier: Modifier = Modifier) {
+    val colors = CalcTheme.colors
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(colors.background, colors.backgroundBottom)
+                )
+            )
+    ) {
+        val w = size.width
+        val h = size.height
+        val radiusPrimary = maxOf(w, h) * 0.74f
+        val radiusSecondary = maxOf(w, h) * 0.66f
+        val radiusTertiary = maxOf(w, h) * 0.60f
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(colors.ambientBloomPrimary, Color.Transparent),
+                center = Offset(w * 0.86f, h * 0.14f),
+                radius = radiusPrimary
+            ),
+            radius = radiusPrimary,
+            center = Offset(w * 0.86f, h * 0.14f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(colors.ambientBloomSecondary, Color.Transparent),
+                center = Offset(w * 0.12f, h * 0.52f),
+                radius = radiusSecondary
+            ),
+            radius = radiusSecondary,
+            center = Offset(w * 0.12f, h * 0.52f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(colors.ambientBloomTertiary, Color.Transparent),
+                center = Offset(w * 0.78f, h * 0.88f),
+                radius = radiusTertiary
+            ),
+            radius = radiusTertiary,
+            center = Offset(w * 0.78f, h * 0.88f)
+        )
+    }
+}
+
+@Composable
+fun Modifier.sleekGlassCard(
+    shape: Shape = RoundedCornerShape(22.dp),
+    elevation: Dp = 8.dp
+): Modifier {
+    val colors = CalcTheme.colors
+    return this
+        .shadow(
+            elevation = elevation,
+            shape = shape,
+            clip = false,
+            ambientColor = colors.softShadow,
+            spotColor = colors.softShadow
+        )
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(colors.surfaceGlassTop, colors.surfaceGlassBottom)
+            )
+        )
+        .drawWithContent {
+            drawContent()
+            // Top specular glass refraction sheen
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(colors.glassSpecularSheen, Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.34f
+                ),
+                size = Size(size.width, size.height * 0.34f)
+            )
+        }
+        .border(
+            width = 0.95.dp,
+            brush = Brush.verticalGradient(
+                listOf(colors.glassHighlight, colors.glassRimBottom)
+            ),
+            shape = shape
+        )
+}
+
+@Composable
+fun Modifier.sleekPillButton(
+    shape: Shape = CircleShape
+): Modifier {
+    val colors = CalcTheme.colors
+    return this
+        .shadow(
+            elevation = 5.dp,
+            shape = shape,
+            clip = false,
+            ambientColor = colors.softShadow,
+            spotColor = colors.softShadow
+        )
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(colors.pillGlassTop, colors.pillGlassBottom)
+            )
+        )
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(colors.glassSpecularSheen, Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.45f
+                ),
+                size = Size(size.width, size.height * 0.45f)
+            )
+        }
+        .border(
+            width = 0.95.dp,
+            brush = Brush.verticalGradient(
+                listOf(colors.glassHighlight, colors.glassRimBottom)
+            ),
+            shape = shape
+        )
+}
+
+@Composable
+fun LiquidGlassChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null
+) {
+    val colors = CalcTheme.colors
+    Box(
+        modifier = modifier
+            .height(36.dp)
+            .then(
+                if (selected) {
+                    Modifier
+                        .shadow(4.dp, CircleShape, clip = false, ambientColor = colors.softShadow, spotColor = colors.softShadow)
+                        .clip(CircleShape)
+                        .background(colors.segmentActive)
+                        .border(
+                            width = 0.7.dp,
+                            color = Color.White.copy(alpha = if (colors.isDark) 0.40f else 0.18f),
+                            shape = CircleShape
+                        )
+                } else {
+                    Modifier.sleekGlassCard(CircleShape, elevation = 3.dp)
+                }
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = CalcTheme.typography.segmentLabel.copy(
+                fontSize = 13.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+            ),
+            color = if (selected) colors.segmentActiveText else colors.textPrimary,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun CircularIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null
+) {
+    val colors = CalcTheme.colors
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .size(44.dp)
+            .sleekGlassCard(shape = CircleShape, elevation = 5.dp)
+            .clickable(onClick = onClick, role = Role.Button)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = colors.textPrimary,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@Composable
+fun SegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    testTagPrefix: String = "segment"
+) {
+    val colors = CalcTheme.colors
+    val reduceMotion = isReduceMotionEnabled()
+
+    BoxWithConstraints(
+        modifier = modifier
+            .height(42.dp)
+            .shadow(
+                elevation = 5.dp,
+                shape = CircleShape,
+                clip = false,
+                ambientColor = colors.softShadow,
+                spotColor = colors.softShadow
+            )
+            .clip(CircleShape)
+            .background(colors.segmentTrack)
+            .border(
+                width = 0.95.dp,
+                brush = Brush.verticalGradient(listOf(colors.glassHighlight, colors.glassRimBottom)),
+                shape = CircleShape
+            )
+            .padding(4.dp)
+    ) {
+        val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
+        val targetOffset = segmentWidth * selectedIndex
+        val animatedOffset by animateDpAsState(
+            targetValue = targetOffset,
+            animationSpec = if (reduceMotion) tween(0) else spring(
+                dampingRatio = 0.78f,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "segment_slide"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = animatedOffset)
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .shadow(4.dp, CircleShape, clip = false, ambientColor = colors.softShadow, spotColor = colors.softShadow)
+                .clip(CircleShape)
+                .background(colors.segmentActive)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.16f), Color.Transparent),
+                            startY = 0f,
+                            endY = size.height * 0.45f
+                        ),
+                        size = Size(size.width, size.height * 0.45f)
+                    )
+                }
+                .border(0.65.dp, Color.White.copy(alpha = if (colors.isDark) 0.38f else 0.18f), CircleShape)
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            options.forEachIndexed { index, label ->
+                val isSelected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelect(index) }
+                        )
+                        .semantics { selected = isSelected }
+                        .testTag("${testTagPrefix}_$index"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = CalcTheme.typography.segmentLabel.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) colors.segmentActiveText else colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+enum class MainTab(val route: String) {
+    CALCULATOR("calculator"),
+    CONVERTER("converter"),
+    HISTORY("history"),
+    SETTINGS("settings")
+}
+
+@Composable
+fun BottomTabBar(
+    currentTab: MainTab,
+    onSelectTab: (MainTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = CalcTheme.colors
+    val reduceMotion = isReduceMotionEnabled()
+
+    // Floating translucent Apple Liquid Glass pill shell (blur-like frosted translucency in both themes)
+    val pillTop = if (colors.isDark) Color(0xA82B2E39) else Color(0xB2FFFFFF)
+    val pillBottom = if (colors.isDark) Color(0x8C151821) else Color(0x8FF0F3FA)
+    val rimTop = if (colors.isDark) Color(0x5EFFFFFF) else Color(0xFCFFFFFF)
+    val rimBottom = if (colors.isDark) Color(0x1AFFFFFF) else Color(0x70C4C9D9)
+
+    // Sliding liquid glass lens indicator (monochrome frosted sheen, no yellow accent)
+    val lensTop = if (colors.isDark) Color(0x57FFFFFF) else Color(0xF5FFFFFF)
+    val lensBottom = if (colors.isDark) Color(0x28FFFFFF) else Color(0xCCE9ECF6)
+    val lensBorderTop = if (colors.isDark) Color(0x78FFFFFF) else Color(0xFFFFFFFF)
+    val lensBorderBottom = if (colors.isDark) Color(0x24FFFFFF) else Color(0x7AD0D5E3)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .height(64.dp)
+                .shadow(
+                    elevation = 20.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = if (colors.isDark) Color(0x7A000000) else Color(0x26000000),
+                    spotColor = if (colors.isDark) Color(0x90000000) else Color(0x30000000)
+                )
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(pillTop, pillBottom)))
+                .drawWithContent {
+                    drawContent()
+                    // Subtle upper-rim refractive glass gloss inside pill
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(colors.glassSpecularSheen, Color.Transparent),
+                            startY = 0f,
+                            endY = size.height * 0.36f
+                        ),
+                        size = Size(size.width, size.height * 0.36f)
+                    )
+                }
+                .border(
+                    width = 1.05.dp,
+                    brush = Brush.verticalGradient(listOf(rimTop, rimBottom)),
+                    shape = CircleShape
+                )
+                .padding(4.dp)
+        ) {
+            val tabCount = MainTab.entries.size
+            val tabWidth = maxWidth / tabCount
+            val targetOffset = tabWidth * currentTab.ordinal
+            val animatedOffset by animateDpAsState(
+                targetValue = targetOffset,
+                animationSpec = if (reduceMotion) {
+                    tween(durationMillis = 0)
+                } else {
+                    spring(
+                        dampingRatio = 0.76f,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                },
+                label = "liquid_tab_slide"
+            )
+
+            // Liquid glass active circle/capsule lens behind selected tab
+            Box(
+                modifier = Modifier
+                    .offset(x = animatedOffset)
+                    .width(tabWidth)
+                    .fillMaxHeight()
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = CircleShape,
+                        clip = false,
+                        ambientColor = colors.softShadow,
+                        spotColor = colors.softShadow
+                    )
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(lensTop, lensBottom)))
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.White.copy(alpha = if (colors.isDark) 0.24f else 0.45f), Color.Transparent),
+                                startY = 0f,
+                                endY = size.height * 0.5f
+                            ),
+                            size = Size(size.width, size.height * 0.5f)
+                        )
+                    }
+                    .border(
+                        width = 0.95.dp,
+                        brush = Brush.verticalGradient(listOf(lensBorderTop, lensBorderBottom)),
+                        shape = CircleShape
+                    )
+            )
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TabBarItem(
+                    icon = if (currentTab == MainTab.CALCULATOR) Icons.Filled.Calculate else Icons.Outlined.Calculate,
+                    label = stringResource(R.string.tab_calculator),
+                    selected = currentTab == MainTab.CALCULATOR,
+                    reduceMotion = reduceMotion,
+                    onClick = { onSelectTab(MainTab.CALCULATOR) },
+                    testTag = "tab_calculator",
+                    modifier = Modifier.weight(1f)
+                )
+                TabBarItem(
+                    icon = if (currentTab == MainTab.CONVERTER) Icons.Filled.SwapHoriz else Icons.Outlined.SwapHoriz,
+                    label = stringResource(R.string.tab_converter),
+                    selected = currentTab == MainTab.CONVERTER,
+                    reduceMotion = reduceMotion,
+                    onClick = { onSelectTab(MainTab.CONVERTER) },
+                    testTag = "tab_converter",
+                    modifier = Modifier.weight(1f)
+                )
+                TabBarItem(
+                    icon = if (currentTab == MainTab.HISTORY) Icons.Filled.History else Icons.Outlined.History,
+                    label = stringResource(R.string.tab_history),
+                    selected = currentTab == MainTab.HISTORY,
+                    reduceMotion = reduceMotion,
+                    onClick = { onSelectTab(MainTab.HISTORY) },
+                    testTag = "tab_history",
+                    modifier = Modifier.weight(1f)
+                )
+                TabBarItem(
+                    icon = if (currentTab == MainTab.SETTINGS) Icons.Filled.Settings else Icons.Outlined.Settings,
+                    label = stringResource(R.string.tab_settings),
+                    selected = currentTab == MainTab.SETTINGS,
+                    reduceMotion = reduceMotion,
+                    onClick = { onSelectTab(MainTab.SETTINGS) },
+                    testTag = "tab_settings",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabBarItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    reduceMotion: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = CalcTheme.colors
+    val tint = if (selected) colors.textPrimary else colors.textSecondary
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.07f else 0.96f,
+        animationSpec = if (reduceMotion) tween(0) else spring(
+            dampingRatio = 0.72f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "tab_icon_scale"
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .semantics { this.selected = selected }
+            .testTag(testTag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier
+                .size(21.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                }
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = CalcTheme.typography.caption.copy(
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+            ),
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun AppIconBadge(
+    size: Dp = 64.dp,
+    modifier: Modifier = Modifier
+) {
+    val corner = size * 0.22f
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(6.dp, RoundedCornerShape(corner), clip = false)
+            .clip(RoundedCornerShape(corner))
+            .background(Color.White)
+            .border(0.8.dp, Color(0xFFEAEAEF), RoundedCornerShape(corner))
+            .padding(size * 0.14f)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val gap = this.size.width * 0.10f
+            val keySize = (this.size.width - gap) / 2f
+            val keyRadius = CornerRadius(keySize * 0.24f, keySize * 0.24f)
+            val darkKey = Color(0xFF2C2C2E)
+            val orangeKey = Color(0xFFFF9500)
+            val strokeW = keySize * 0.11f
+
+            // Top-left: +
+            drawRoundRect(darkKey, Offset(0f, 0f), Size(keySize, keySize), keyRadius)
+            val cx1 = keySize / 2f
+            val cy1 = keySize / 2f
+            val arm = keySize * 0.24f
+            drawLine(Color.White, Offset(cx1 - arm, cy1), Offset(cx1 + arm, cy1), strokeW, StrokeCap.Round)
+            drawLine(Color.White, Offset(cx1, cy1 - arm), Offset(cx1, cy1 + arm), strokeW, StrokeCap.Round)
+
+            // Top-right: ÷
+            val x2 = keySize + gap
+            drawRoundRect(darkKey, Offset(x2, 0f), Size(keySize, keySize), keyRadius)
+            val cx2 = x2 + keySize / 2f
+            drawLine(Color.White, Offset(cx2 - arm, cy1), Offset(cx2 + arm, cy1), strokeW, StrokeCap.Round)
+            drawCircle(Color.White, strokeW * 0.65f, Offset(cx2, cy1 - arm * 0.72f))
+            drawCircle(Color.White, strokeW * 0.65f, Offset(cx2, cy1 + arm * 0.72f))
+
+            // Bottom-left: ×
+            val y2 = keySize + gap
+            drawRoundRect(darkKey, Offset(0f, y2), Size(keySize, keySize), keyRadius)
+            val cy2 = y2 + keySize / 2f
+            val xArm = arm * 0.8f
+            drawLine(Color.White, Offset(cx1 - xArm, cy2 - xArm), Offset(cx1 + xArm, cy2 + xArm), strokeW, StrokeCap.Round)
+            drawLine(Color.White, Offset(cx1 + xArm, cy2 - xArm), Offset(cx1 - xArm, cy2 + xArm), strokeW, StrokeCap.Round)
+
+            // Bottom-right: =
+            drawRoundRect(orangeKey, Offset(x2, y2), Size(keySize, keySize), keyRadius)
+            val eqGap = keySize * 0.13f
+            drawLine(Color.White, Offset(cx2 - arm, cy2 - eqGap), Offset(cx2 + arm, cy2 - eqGap), strokeW, StrokeCap.Round)
+            drawLine(Color.White, Offset(cx2 - arm, cy2 + eqGap), Offset(cx2 + arm, cy2 + eqGap), strokeW, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+fun ConfirmDialog(
+    message: String,
+    confirmLabel: String,
+    isDestructive: Boolean = false,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = CalcTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceTranslucent,
+        text = {
+            Text(
+                text = message,
+                style = CalcTheme.typography.rowTitle,
+                color = colors.textPrimary
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier.testTag("dialog_confirm_button")
+            ) {
+                Text(
+                    text = confirmLabel,
+                    color = if (isDestructive) colors.errorText else colors.accent,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("dialog_cancel_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    color = colors.textSecondary
+                )
+            }
+        }
+    )
+}

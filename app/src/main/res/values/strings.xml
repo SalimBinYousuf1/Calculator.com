@@ -69,8 +69,9 @@
     <string name="gesture_guide_next">Next</string>
     <string name="gesture_guide_back">Back</string>
     <string name="gesture_guide_got_it">Got it</string>
+    <string name="gesture_guide_enter">Enter</string>
     <string name="setting_gesture_guide">Swipe Gesture Guide</string>
-    <string name="setting_gesture_guide_value">Interactive demo</string>
+    <string name="setting_gesture_guide_value">Visual demo</string>
 
     <!-- Calculator Modes & Errors -->
     <string name="mode_basic">Basic</string>

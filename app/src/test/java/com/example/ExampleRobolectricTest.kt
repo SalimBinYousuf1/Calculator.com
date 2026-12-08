@@ -868,7 +868,7 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun gestureGuide_letsUserChooseTabs_tryLiveSwipe_andReplayFromSettings() {
+    fun gestureGuide_showsPureUiAutomaticSwipes_withEnterButtonAndReplayFromSettings() {
         val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
         runBlocking { app.container.settingsStore.setGestureGuideSeen(false) }
 
@@ -877,31 +877,24 @@ class ExampleRobolectricTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        // User chooses Try Swipe mode and tests upward swipe right inside preview stage
-        composeRule.onNodeWithTag("gesture_mode_try", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("gesture_preview_stage", useUnmergedTree = true).performTouchInput {
-            swipeUp(startY = bottom * 0.8f, endY = top * 1.2f)
-        }
-        composeRule.waitUntil(timeoutMillis = 3000) {
-            composeRule.onAllNodesWithTag("gesture_try_feedback", useUnmergedTree = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        // Pure UI showcase stage and 4 step indicator dots are shown without tutorial text controls
+        composeRule.onNodeWithTag("gesture_demo_stage", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("gesture_step_dot_0", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("gesture_step_dot_3", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("gesture_mode_try", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("gesture_guide_next", useUnmergedTree = true).assertDoesNotExist()
 
-        // User chooses specific gesture tabs directly, then completes final step via Got it
-        composeRule.onNodeWithTag("gesture_tab_1", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("gesture_tab_2", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("gesture_guide_next", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("gesture_guide_dismiss", useUnmergedTree = true).performClick()
+        // Enter button closes the demo and enters the app
+        composeRule.onNodeWithTag("gesture_guide_dismiss")
+            .assertIsDisplayed()
+            .assertTextEquals("Enter")
+            .performClick()
         composeRule.waitUntil(timeoutMillis = 3000) {
             composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
                 .fetchSemanticsNodes().isEmpty()
         }
 
-        // Replay animated guide from Settings anytime
+        // Replay visual demo from Settings anytime
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("setting_gesture_guide_row", useUnmergedTree = true)
@@ -913,5 +906,20 @@ class ExampleRobolectricTest {
         }
         composeRule.onNodeWithTag("gesture_guide_dismiss", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun opticalRainGlassTheme_showsWetForegroundOverlay() {
+        val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
+        ensureBasicMode()
+        composeRule.onNodeWithTag("wet_rain_foreground_overlay", useUnmergedTree = true).assertDoesNotExist()
+
+        runBlocking { app.container.settingsStore.setTheme(AppThemeMode.OPTICAL_RAIN_GLASS) }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("wet_rain_foreground_overlay", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("optical_rain_glass_backdrop").assertExists()
+        composeRule.onNodeWithTag("wet_rain_foreground_overlay", useUnmergedTree = true).assertExists()
     }
 }

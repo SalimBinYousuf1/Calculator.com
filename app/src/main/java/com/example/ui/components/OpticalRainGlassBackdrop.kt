@@ -418,7 +418,7 @@ private class RainGlassGlController {
             val startNanos = System.nanoTime()
             var prevT = 0f
             var flash = 0f
-            var nextLightning = 3.0f
+            var nextLightning = 0.70f
             val rng = Random(System.nanoTime())
 
             while (running) {
@@ -447,10 +447,12 @@ private class RainGlassGlController {
                 prevT = t
 
                 if (t >= nextLightning) {
-                    flash = 0.95f
-                    nextLightning = t + if (rng.nextFloat() < 0.3f) 0.16f else (3.5f + rng.nextFloat() * 5.5f)
+                    flash = 0.98f
+                    StormEventBus.emitLightning(flash)
+                    nextLightning = t + if (rng.nextFloat() < 0.32f) 0.18f else (3.8f + rng.nextFloat() * 5.0f)
                 }
                 flash *= 0.88.pow((dt * 60.0).coerceAtLeast(1.0)).toFloat()
+                StormEventBus.flashIntensity = maxOf(StormEventBus.flashIntensity, flash)
 
                 GLES30.glUseProgram(program)
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0)

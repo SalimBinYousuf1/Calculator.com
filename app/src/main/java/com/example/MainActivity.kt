@@ -76,6 +76,7 @@ import com.example.ui.components.BottomTabBar
 import com.example.ui.components.GestureGuideDialog
 import com.example.ui.components.MainTab
 import com.example.ui.components.SilkGlassBackdrop
+import com.example.ui.components.WetRainForegroundOverlay
 import com.example.ui.converter.ConverterScreen
 import com.example.ui.converter.ConverterViewModel
 import com.example.ui.converter.RatesScreen
@@ -383,6 +384,10 @@ fun CalculatorAppContent(
                     )
                 }
             }
+        }
+
+        if (settings.theme == AppThemeMode.OPTICAL_RAIN_GLASS) {
+            WetRainForegroundOverlay()
         }
     }
 

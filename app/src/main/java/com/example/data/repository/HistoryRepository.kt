@@ -53,6 +53,10 @@ class HistoryRepository(private val historyDao: HistoryDao) {
         historyDao.deleteById(id)
     }
 
+    suspend fun clearByType(type: HistoryType) {
+        historyDao.clearByType(type)
+    }
+
     suspend fun clearAll() {
         historyDao.clearAll()
     }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +90,7 @@ fun HistoryScreen(
     viewModel: HistoryViewModel,
     onBack: () -> Unit,
     onSelectEntry: (HistoryEntity) -> Unit,
+    onAtTopChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     bottomBarClearance: Dp = 0.dp
 ) {
@@ -96,6 +99,13 @@ fun HistoryScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    val isAtTop by remember(state.entries) {
+        derivedStateOf { state.entries.isEmpty() || !listState.canScrollBackward }
+    }
+    LaunchedEffect(isAtTop) {
+        onAtTopChange(isAtTop)
+    }
     var showClearDialog by remember { mutableStateOf(false) }
 
     val groupedEntries = remember(state.entries, context) {
@@ -207,6 +217,7 @@ fun HistoryScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -309,12 +320,17 @@ fun HistoryScreen(
     }
 
     if (showClearDialog) {
+        val confirmMessage = when (state.filter) {
+            HistoryFilter.ALL -> stringResource(R.string.clear_history_confirm)
+            HistoryFilter.CALCULATIONS -> stringResource(R.string.clear_calculations_confirm)
+            HistoryFilter.CONVERSIONS -> stringResource(R.string.clear_conversions_confirm)
+        }
         ConfirmDialog(
-            message = stringResource(R.string.clear_history_confirm),
+            message = confirmMessage,
             confirmLabel = stringResource(R.string.clear),
             isDestructive = true,
             onConfirm = {
-                viewModel.clearAll()
+                viewModel.clearCurrentFilter()
                 showClearDialog = false
             },
             onDismiss = { showClearDialog = false }

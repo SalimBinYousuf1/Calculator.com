@@ -30,14 +30,47 @@
     <string name="undo">Undo</string>
     <string name="close">Close</string>
 
-    <!-- First-install Gesture Guide -->
-    <string name="gesture_guide_title">Quick Gestures</string>
-    <string name="gesture_guide_subtitle">Navigate smoothly with simple swipes</string>
-    <string name="gesture_guide_theme_title">Switch Themes Anytime</string>
-    <string name="gesture_guide_theme_desc">Swipe up on Calculator, Advanced, or the bottom of Settings to cycle Light, Dark, Optical Rain Glass, Soft Off-White, Creamy Oat Milk, and Warm Sepia themes.</string>
-    <string name="gesture_guide_scientific_title">Open Scientific Mode</string>
-    <string name="gesture_guide_scientific_desc">Swipe left or right on the calculator for scientific keys, and use the Basic tab to return.</string>
+    <!-- First-install Animated Gesture Guide -->
+    <string name="gesture_guide_title">Swipe Gestures</string>
+    <string name="gesture_guide_subtitle">Watch real-time or choose &amp; try each swipe</string>
+    <string name="gesture_guide_tab_theme">Theme</string>
+    <string name="gesture_guide_tab_scientific">Scientific</string>
+    <string name="gesture_guide_tab_history">History</string>
+    <string name="gesture_guide_tab_advanced">Landscape</string>
+    <string name="gesture_guide_mode_demo">Auto Demo</string>
+    <string name="gesture_guide_mode_try">Try Swipe</string>
+    <string name="gesture_guide_theme_title">Swipe Up — Switch Themes</string>
+    <string name="gesture_guide_theme_desc">Swipe up to cycle all 7 themes in order from Light and Dark to Rain Glass and Soft Neumorphic.</string>
+    <string name="gesture_guide_scientific_title">Swipe Left or Right — Scientific</string>
+    <string name="gesture_guide_scientific_desc">Swipe sideways anywhere on Basic Calculator for scientific functions, then tap Basic or swipe back.</string>
+    <string name="gesture_guide_history_title">Swipe Down — Open &amp; Close History</string>
+    <string name="gesture_guide_history_desc">Swipe down on Basic or Scientific Calculator to view History, then swipe down again at the top to return.</string>
+    <string name="gesture_guide_advanced_title">Return From Advanced Mode</string>
+    <string name="gesture_guide_advanced_desc">In Landscape Advanced mode, lift the phone upright, shake gently, or swipe right to return to Basic.</string>
+    <string name="gesture_guide_where_label">Where it works</string>
+    <string name="gesture_guide_where_theme_yes_calc">Calculator</string>
+    <string name="gesture_guide_where_theme_yes_adv">Advanced</string>
+    <string name="gesture_guide_where_theme_yes_settings">Bottom of Settings</string>
+    <string name="gesture_guide_where_theme_no">Converter &amp; Scrolling</string>
+    <string name="gesture_guide_where_sci_yes">Basic &amp; Scientific</string>
+    <string name="gesture_guide_where_sci_no">Converter &amp; Settings</string>
+    <string name="gesture_guide_where_hist_yes">Basic &amp; Scientific</string>
+    <string name="gesture_guide_where_hist_yes_close">Top of History</string>
+    <string name="gesture_guide_where_hist_no">Converter &amp; Advanced</string>
+    <string name="gesture_guide_where_adv_yes_lift">Lift Upright</string>
+    <string name="gesture_guide_where_adv_yes_shake">Shake</string>
+    <string name="gesture_guide_where_adv_yes_swipe">Swipe Right</string>
+    <string name="gesture_guide_try_up">Drag upward inside preview</string>
+    <string name="gesture_guide_try_horiz">Drag left or right inside preview</string>
+    <string name="gesture_guide_try_down">Drag downward inside preview</string>
+    <string name="gesture_guide_try_adv">Drag right inside preview</string>
+    <string name="gesture_guide_tried_feedback">Works! Try another or continue</string>
+    <string name="gesture_guide_skip">Skip</string>
+    <string name="gesture_guide_next">Next</string>
+    <string name="gesture_guide_back">Back</string>
     <string name="gesture_guide_got_it">Got it</string>
+    <string name="setting_gesture_guide">Swipe Gesture Guide</string>
+    <string name="setting_gesture_guide_value">Interactive demo</string>
 
     <!-- Calculator Modes & Errors -->
     <string name="mode_basic">Basic</string>
@@ -226,6 +259,8 @@
     <string name="filter_conversions">Conversions</string>
     <string name="clear_history_btn">Clear History</string>
     <string name="clear_history_confirm">Clear all history? This cannot be undone.</string>
+    <string name="clear_calculations_confirm">Clear all calculations? Conversions will be kept.</string>
+    <string name="clear_conversions_confirm">Clear all conversions? Calculations will be kept.</string>
     <string name="history_empty_title">No history yet</string>
     <string name="history_empty_body">Calculations and conversions you make appear here.</string>
     <string name="history_empty_calculations">No calculations yet</string>
@@ -249,6 +284,7 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_optical_rain_glass">Optical Rain Glass</string>
+    <string name="theme_soft_neumorphic">Soft Neumorphic</string>
     <string name="theme_soft_off_white">Soft Off-White</string>
     <string name="theme_creamy_oat_milk">Creamy Oat Milk</string>
     <string name="theme_warm_sepia">Warm Sepia</string>

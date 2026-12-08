@@ -62,6 +62,17 @@ class HistoryViewModel(
         }
     }
 
+    fun clearCurrentFilter() {
+        val activeFilter = filterFlow.value
+        viewModelScope.launch {
+            when (activeFilter) {
+                HistoryFilter.ALL -> historyRepository.clearAll()
+                HistoryFilter.CALCULATIONS -> historyRepository.clearByType(HistoryType.CALCULATION)
+                HistoryFilter.CONVERSIONS -> historyRepository.clearByType(HistoryType.CONVERSION)
+            }
+        }
+    }
+
     fun clearAll() {
         viewModelScope.launch {
             historyRepository.clearAll()

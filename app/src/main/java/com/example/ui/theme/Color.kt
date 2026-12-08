@@ -473,9 +473,82 @@ val OpticalRainGlassPopupCalcColors = CalcColors(
     isDark = true
 )
 
+val SoftNeumorphicCalcColors = CalcColors(
+    background = Color(0xFFE0E5EC),
+    backgroundBottom = Color(0xFFE0E5EC),
+    ambientBloomPrimary = Color.Transparent,
+    ambientBloomSecondary = Color.Transparent,
+    ambientBloomTertiary = Color.Transparent,
+    surface = Color(0xFFE0E5EC),
+    surfaceTranslucent = Color(0xFFE0E5EC),
+    surfaceGlassTop = Color(0xFFE0E5EC),
+    surfaceGlassBottom = Color(0xFFE0E5EC),
+    pillGlassTop = Color(0xFFE0E5EC),
+    pillGlassBottom = Color(0xFFE0E5EC),
+    glassSpecularSheen = Color.Transparent,
+    keyNeutral = Color(0xFFE0E5EC),
+    keyNeutralBottom = Color(0xFFE0E5EC),
+    keyBorder = Color(0x4DFFFFFF),
+    keyBorderBottom = Color(0x33A3B1C6),
+    keyNeutralPressed = Color(0xFFD9DFE8),
+    accent = Color(0xFF4D7CFE),
+    accentGradientEnd = Color(0xFF3E6CE8),
+    accentPressed = Color(0xFF345FD6),
+    textPrimary = Color(0xFF31344B),
+    textSecondary = Color(0xFF6D7587),
+    divider = Color(0x66A3B1C6),
+    segmentTrack = Color(0xFFE0E5EC),
+    segmentActive = Color(0xFFE0E5EC),
+    segmentActiveText = Color(0xFF4D7CFE),
+    errorText = Color(0xFFD93B3B),
+    clearBlue = Color(0xFF4D7CFE),
+    glassHighlight = Color(0xCCFFFFFF),
+    glassRimBottom = Color(0x99A3B1C6),
+    softShadow = Color(0x99A3B1C6),
+    copyButtonIcon = Color(0xFF4D7CFE),
+    isDark = false
+)
+
+val SoftNeumorphicPopupCalcColors = CalcColors(
+    background = Color(0xFFE0E5EC),
+    backgroundBottom = Color(0xFFE0E5EC),
+    ambientBloomPrimary = Color.Transparent,
+    ambientBloomSecondary = Color.Transparent,
+    ambientBloomTertiary = Color.Transparent,
+    surface = Color(0xFFEBEEF3),
+    surfaceTranslucent = Color(0xFFEBEEF3),
+    surfaceGlassTop = Color(0xFFE5E9F0),
+    surfaceGlassBottom = Color(0xFFE5E9F0),
+    pillGlassTop = Color(0xFFD7DEE8),
+    pillGlassBottom = Color(0xFFD7DEE8),
+    glassSpecularSheen = Color.Transparent,
+    keyNeutral = Color(0xFFE0E5EC),
+    keyNeutralBottom = Color(0xFFE0E5EC),
+    keyBorder = Color(0xFFC5CEDC),
+    keyBorderBottom = Color(0xFFC5CEDC),
+    keyNeutralPressed = Color(0xFFD4DBE6),
+    accent = Color(0xFF4D7CFE),
+    accentGradientEnd = Color(0xFF3E6CE8),
+    accentPressed = Color(0xFF345FD6),
+    textPrimary = Color(0xFF31344B),
+    textSecondary = Color(0xFF6D7587),
+    divider = Color(0xFFCFD6E2),
+    segmentTrack = Color(0xFFD9E0EA),
+    segmentActive = Color(0xFF4D7CFE),
+    segmentActiveText = Color(0xFFFFFFFF),
+    errorText = Color(0xFFD93B3B),
+    clearBlue = Color(0xFF4D7CFE),
+    glassHighlight = Color(0xFFC5CEDC),
+    glassRimBottom = Color(0xFFC5CEDC),
+    softShadow = Color(0x99A3B1C6),
+    copyButtonIcon = Color(0xFF4D7CFE),
+    isDark = false
+)
+
 fun CalcColors.asPopup(): CalcColors = when (this) {
     DarkCalcColors, DarkPopupCalcColors -> DarkPopupCalcColors
     OpticalRainGlassCalcColors, OpticalRainGlassPopupCalcColors -> OpticalRainGlassPopupCalcColors
+    SoftNeumorphicCalcColors, SoftNeumorphicPopupCalcColors -> SoftNeumorphicPopupCalcColors
     SoftOffWhiteCalcColors, SoftOffWhitePopupCalcColors -> SoftOffWhitePopupCalcColors
     CreamyOatMilkCalcColors, CreamyOatMilkPopupCalcColors -> CreamyOatMilkPopupCalcColors
     WarmSepiaCalcColors, WarmSepiaPopupCalcColors -> WarmSepiaPopupCalcColors

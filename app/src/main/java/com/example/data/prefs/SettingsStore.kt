@@ -21,6 +21,7 @@ enum class AppThemeMode {
     LIGHT,
     DARK,
     OPTICAL_RAIN_GLASS,
+    SOFT_NEUMORPHIC,
     SOFT_OFF_WHITE,
     CREAMY_OAT_MILK,
     WARM_SEPIA

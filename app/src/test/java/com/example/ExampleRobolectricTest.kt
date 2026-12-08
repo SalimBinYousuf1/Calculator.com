@@ -16,12 +16,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.sensors.LiftToPortraitDetector
 import com.example.core.sensors.ShakeDetector
+import com.example.data.local.HistoryType
 import com.example.data.prefs.AppThemeMode
 import com.example.ui.theme.CreamyOatMilkCalcColors
 import com.example.ui.theme.CreamyOatMilkPopupCalcColors
@@ -29,6 +31,8 @@ import com.example.ui.theme.DarkCalcColors
 import com.example.ui.theme.LightCalcColors
 import com.example.ui.theme.OpticalRainGlassCalcColors
 import com.example.ui.theme.OpticalRainGlassPopupCalcColors
+import com.example.ui.theme.SoftNeumorphicCalcColors
+import com.example.ui.theme.SoftNeumorphicPopupCalcColors
 import com.example.ui.theme.SoftOffWhiteCalcColors
 import com.example.ui.theme.SoftOffWhitePopupCalcColors
 import com.example.ui.theme.WarmSepiaCalcColors
@@ -409,9 +413,17 @@ class ExampleRobolectricTest {
         }
         composeRule.onNodeWithTag("optical_rain_glass_backdrop").assertExists()
 
-        // Swipe up in Advanced mode cycles Optical Rain Glass -> Soft Off-White
+        // Swipe up in Advanced mode cycles Optical Rain Glass -> Soft Neumorphic (4th theme)
         composeRule.onNodeWithTag("tab_advanced").performClick()
         composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput {
+            swipeUp(startY = centerY, endY = centerY * 0.4f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.SOFT_NEUMORPHIC }
+        }
+
+        // Swipe up again in Advanced mode cycles Soft Neumorphic -> Soft Off-White
         composeRule.onRoot().performTouchInput {
             swipeUp(startY = centerY, endY = centerY * 0.4f)
         }
@@ -601,6 +613,7 @@ class ExampleRobolectricTest {
     @Test
     fun newThemes_resolveOpaquePopupPalettes() {
         assertEquals(OpticalRainGlassPopupCalcColors, OpticalRainGlassCalcColors.asPopup())
+        assertEquals(SoftNeumorphicPopupCalcColors, SoftNeumorphicCalcColors.asPopup())
         assertEquals(SoftOffWhitePopupCalcColors, SoftOffWhiteCalcColors.asPopup())
         assertEquals(CreamyOatMilkPopupCalcColors, CreamyOatMilkCalcColors.asPopup())
         assertEquals(WarmSepiaPopupCalcColors, WarmSepiaCalcColors.asPopup())
@@ -702,5 +715,203 @@ class ExampleRobolectricTest {
     fun minifyButton_isRemovedFromCalculator() {
         ensureBasicMode()
         composeRule.onNodeWithTag("minify_calculator_button").assertDoesNotExist()
+    }
+
+    @Test
+    fun swipeDownOnBasicAndScientific_opensHistory_andSwipeDownReturns_whileConverterDoesNot() {
+        ensureBasicMode()
+
+        // Swipe down in Basic mode opens History
+        composeRule.onRoot().performTouchInput {
+            swipeDown(startY = centerY * 0.35f, endY = centerY * 0.85f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("history_back_button").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("history_back_button").assertIsDisplayed()
+
+        // Swipe down again on History returns to Calculator
+        composeRule.onRoot().performTouchInput {
+            swipeDown(startY = centerY * 0.35f, endY = centerY * 0.85f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("key_c").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("key_c").assertIsDisplayed()
+
+        // Switch to Scientific mode and verify swipe down also opens History and swipe down returns
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("back_to_basic_button").assertIsDisplayed()
+
+        composeRule.onRoot().performTouchInput {
+            swipeDown(startY = centerY * 0.35f, endY = centerY * 0.85f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("history_back_button").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("history_back_button").assertIsDisplayed()
+
+        composeRule.onRoot().performTouchInput {
+            swipeDown(startY = centerY * 0.35f, endY = centerY * 0.85f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("back_to_basic_button").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Navigate to Converter and verify swipe down does NOT open History
+        composeRule.onNodeWithTag("tab_converter").performClick()
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput {
+            swipeDown(startY = centerY * 0.35f, endY = centerY * 0.85f)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("history_back_button").assertDoesNotExist()
+    }
+
+    @Test
+    fun historyClear_isolatesCalculationsAndConversions_untilAllIsSelected() {
+        val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
+        runBlocking {
+            app.container.historyRepository.saveCalculation(
+                expression = "8 × 7",
+                result = "56",
+                displayResult = "56",
+                angleMode = "DEG"
+            )
+            app.container.historyRepository.saveConversion(
+                expression = "2 m → ft",
+                result = "6.56168",
+                displayResult = "6.56168"
+            )
+        }
+
+        ensureBasicMode()
+        composeRule.onRoot().performTouchInput {
+            swipeDown(startY = centerY * 0.35f, endY = centerY * 0.85f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("history_filter_1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Select Calculations filter (index 1) and clear
+        composeRule.onNodeWithTag("history_filter_1", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("clear_history_bottom_button", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("history_top_clear_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dialog_confirm_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking {
+                app.container.historyRepository.observeHistory(HistoryType.CALCULATION).first().isEmpty()
+            }
+        }
+        // Conversion entry must remain untouched
+        val remainingAfterCalcClear = runBlocking {
+            app.container.historyRepository.observeHistory(null).first()
+        }
+        assertEquals(1, remainingAfterCalcClear.size)
+        assertEquals(HistoryType.CONVERSION, remainingAfterCalcClear.first().type)
+
+        // Add another calculation, switch to Conversions filter (index 2) and clear Conversions
+        runBlocking {
+            app.container.historyRepository.saveCalculation(
+                expression = "9 + 1",
+                result = "10",
+                displayResult = "10",
+                angleMode = "DEG"
+            )
+        }
+        composeRule.onNodeWithTag("history_filter_2", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("clear_history_bottom_button", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("history_top_clear_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dialog_confirm_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking {
+                app.container.historyRepository.observeHistory(HistoryType.CONVERSION).first().isEmpty()
+            }
+        }
+        // Calculation entry must remain untouched
+        val remainingAfterConvClear = runBlocking {
+            app.container.historyRepository.observeHistory(null).first()
+        }
+        assertEquals(1, remainingAfterConvClear.size)
+        assertEquals(HistoryType.CALCULATION, remainingAfterConvClear.first().type)
+
+        // Add another conversion, switch to All filter (index 0), and clear both
+        runBlocking {
+            app.container.historyRepository.saveConversion(
+                expression = "5 kg → lb",
+                result = "11.0231",
+                displayResult = "11.0231"
+            )
+        }
+        composeRule.onNodeWithTag("history_filter_0", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("clear_history_bottom_button", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("history_top_clear_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dialog_confirm_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking {
+                app.container.historyRepository.observeHistory(null).first().isEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun gestureGuide_letsUserChooseTabs_tryLiveSwipe_andReplayFromSettings() {
+        val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
+        runBlocking { app.container.settingsStore.setGestureGuideSeen(false) }
+
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // User chooses Try Swipe mode and tests upward swipe right inside preview stage
+        composeRule.onNodeWithTag("gesture_mode_try", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("gesture_preview_stage", useUnmergedTree = true).performTouchInput {
+            swipeUp(startY = bottom * 0.8f, endY = top * 1.2f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("gesture_try_feedback", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // User chooses specific gesture tabs directly, then completes final step via Got it
+        composeRule.onNodeWithTag("gesture_tab_1", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("gesture_tab_2", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("gesture_guide_next", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("gesture_guide_dismiss", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
+
+        // Replay animated guide from Settings anytime
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("setting_gesture_guide_row", useUnmergedTree = true)
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("gesture_guide_dismiss", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
     }
 }

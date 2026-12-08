@@ -1,44 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Top-left dark key (+) -->
-    <path
-        android:fillColor="#2C2C2E"
-        android:pathData="M29,24 H47 A5,5 0 0 1 52,29 V47 A5,5 0 0 1 47,52 H29 A5,5 0 0 1 24,47 V29 A5,5 0 0 1 29,24 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36.5,31 H39.5 V36.5 H45 V39.5 H39.5 V45 H36.5 V39.5 H31 V36.5 H36.5 Z" />
-
-    <!-- Top-right dark key (÷) -->
-    <path
-        android:fillColor="#2C2C2E"
-        android:pathData="M61,24 H79 A5,5 0 0 1 84,29 V47 A5,5 0 0 1 79,52 H61 A5,5 0 0 1 56,47 V29 A5,5 0 0 1 61,24 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M63,36.5 H77 V39.5 H63 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M70,31 A2,2 0 1 1 69.99,31 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M70,42.5 A2,2 0 1 1 69.99,42.5 Z" />
-
-    <!-- Bottom-left dark key (×) -->
-    <path
-        android:fillColor="#2C2C2E"
-        android:pathData="M29,56 H47 A5,5 0 0 1 52,61 V79 A5,5 0 0 1 47,84 H29 A5,5 0 0 1 24,79 V61 A5,5 0 0 1 29,56 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M32.4,66.5 L34.5,64.4 L38,67.9 L41.5,64.4 L43.6,66.5 L40.1,70 L43.6,73.5 L41.5,75.6 L38,72.1 L34.5,75.6 L32.4,73.5 L35.9,70 Z" />
-
-    <!-- Bottom-right orange key (=) -->
-    <path
-        android:fillColor="#FF9500"
-        android:pathData="M61,56 H79 A5,5 0 0 1 84,61 V79 A5,5 0 0 1 79,84 H61 A5,5 0 0 1 56,79 V61 A5,5 0 0 1 61,56 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M63,65.5 H77 V68.5 H63 Z M63,71.5 H77 V74.5 H63 Z" />
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="66dp"
+        android:height="66dp"
+        android:drawable="@drawable/soft_neumorphic_calc_icon_1796743614180"
+        android:gravity="center" />
+</layer-list>

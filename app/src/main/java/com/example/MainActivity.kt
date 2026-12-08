@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.OPTICAL_RAIN_GLASS -> true
                 AppThemeMode.SYSTEM -> settings.darkModeOverride ?: systemDark
                 AppThemeMode.LIGHT,
+                AppThemeMode.SOFT_NEUMORPHIC,
                 AppThemeMode.SOFT_OFF_WHITE,
                 AppThemeMode.CREAMY_OAT_MILK,
                 AppThemeMode.WARM_SEPIA -> false
@@ -180,6 +181,9 @@ fun CalculatorAppContent(
 
     var isPickerSheetOpen by remember { mutableStateOf(false) }
     var isSettingsAtBottom by remember { mutableStateOf(false) }
+    var isHistoryAtTop by remember { mutableStateOf(true) }
+    var replayGestureGuide by remember { mutableStateOf(false) }
+    val showGuideOverlay = showFirstInstallGuide || replayGestureGuide
 
     val context = LocalContext.current
     DisposableEffect(currentRoute) {
@@ -229,7 +233,8 @@ fun CalculatorAppContent(
         AppThemeMode.SYSTEM -> if (dark) AppThemeMode.LIGHT else AppThemeMode.DARK
         AppThemeMode.LIGHT -> AppThemeMode.DARK
         AppThemeMode.DARK -> AppThemeMode.OPTICAL_RAIN_GLASS
-        AppThemeMode.OPTICAL_RAIN_GLASS -> AppThemeMode.SOFT_OFF_WHITE
+        AppThemeMode.OPTICAL_RAIN_GLASS -> AppThemeMode.SOFT_NEUMORPHIC
+        AppThemeMode.SOFT_NEUMORPHIC -> AppThemeMode.SOFT_OFF_WHITE
         AppThemeMode.SOFT_OFF_WHITE -> AppThemeMode.CREAMY_OAT_MILK
         AppThemeMode.CREAMY_OAT_MILK -> AppThemeMode.WARM_SEPIA
         AppThemeMode.WARM_SEPIA -> AppThemeMode.LIGHT
@@ -237,8 +242,9 @@ fun CalculatorAppContent(
 
     val latestRoute by rememberUpdatedState(currentRoute)
     val latestSettingsAtBottom by rememberUpdatedState(isSettingsAtBottom)
+    val latestHistoryAtTop by rememberUpdatedState(isHistoryAtTop)
     val latestPickerOpen by rememberUpdatedState(isPickerSheetOpen)
-    val latestGuideOpen by rememberUpdatedState(showFirstInstallGuide)
+    val latestGuideOpen by rememberUpdatedState(showGuideOverlay)
     val latestTheme by rememberUpdatedState(settings.theme)
     val latestIsDark by rememberUpdatedState(isDarkTheme)
 
@@ -265,6 +271,7 @@ fun CalculatorAppContent(
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     actualScrolledVerticalPx = 0f
                     val wasSettingsAtBottomOnDown = latestSettingsAtBottom
+                    val wasHistoryAtTopOnDown = latestHistoryAtTop
                     val routeAtDown = latestRoute
                     val pointerId = down.id
                     val startPos = down.position
@@ -281,7 +288,7 @@ fun CalculatorAppContent(
                         prevPos = change.position
                     }
 
-                    val minSwipeUpPx = 48.dp.toPx()
+                    val minSwipePx = 48.dp.toPx()
                     val startedNearEdge =
                         startPos.y >= size.height - 96.dp.toPx() || startPos.y <= 96.dp.toPx()
                     val didNotActuallyScroll = actualScrolledVerticalPx < abs(totalDy) * 0.25f
@@ -290,15 +297,23 @@ fun CalculatorAppContent(
                         ROUTE_SETTINGS -> wasSettingsAtBottomOnDown && actualScrolledVerticalPx < 8.dp.toPx()
                         else -> false
                     }
-                    if (!latestPickerOpen &&
-                        !latestGuideOpen &&
-                        totalDy < -minSwipeUpPx &&
-                        abs(totalDy) > abs(totalDx) * 1.25f &&
-                        routeAllowedForThemeSwipe
-                    ) {
-                        val next = nextThemeFor(latestTheme, latestIsDark)
-                        coroutineScope.launch {
-                            container.settingsStore.setTheme(next)
+                    if (!latestPickerOpen && !latestGuideOpen && abs(totalDy) > abs(totalDx) * 1.25f) {
+                        if (totalDy < -minSwipePx && routeAllowedForThemeSwipe) {
+                            val next = nextThemeFor(latestTheme, latestIsDark)
+                            coroutineScope.launch {
+                                container.settingsStore.setTheme(next)
+                            }
+                        } else if (totalDy > minSwipePx) {
+                            when (routeAtDown) {
+                                ROUTE_CALCULATOR -> if (didNotActuallyScroll) {
+                                    navController.navigate(ROUTE_HISTORY) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                                ROUTE_HISTORY -> if (wasHistoryAtTopOnDown && actualScrolledVerticalPx < 8.dp.toPx()) {
+                                    navController.popBackStack()
+                                }
+                            }
                         }
                     }
                 }
@@ -332,7 +347,9 @@ fun CalculatorAppContent(
                         bottomBarClearance = 0.dp,
                         onNavigateToTab = ::navigateToTab,
                         onSheetVisibilityChange = { isPickerSheetOpen = it },
-                        onSettingsAtBottomChange = { isSettingsAtBottom = it }
+                        onSettingsAtBottomChange = { isSettingsAtBottom = it },
+                        onHistoryAtTopChange = { isHistoryAtTop = it },
+                        onOpenGestureGuide = { replayGestureGuide = true }
                     )
                 }
             }
@@ -353,7 +370,9 @@ fun CalculatorAppContent(
                         bottomBarClearance = 0.dp,
                         onNavigateToTab = ::navigateToTab,
                         onSheetVisibilityChange = { isPickerSheetOpen = it },
-                        onSettingsAtBottomChange = { isSettingsAtBottom = it }
+                        onSettingsAtBottomChange = { isSettingsAtBottom = it },
+                        onHistoryAtTopChange = { isHistoryAtTop = it },
+                        onOpenGestureGuide = { replayGestureGuide = true }
                     )
                 }
                 if (showMainBar) {
@@ -367,11 +386,14 @@ fun CalculatorAppContent(
         }
     }
 
-    if (showFirstInstallGuide) {
+    if (showGuideOverlay) {
         GestureGuideDialog(
             onDismiss = {
-                coroutineScope.launch {
-                    container.settingsStore.setGestureGuideSeen(true)
+                replayGestureGuide = false
+                if (showFirstInstallGuide) {
+                    coroutineScope.launch {
+                        container.settingsStore.setGestureGuideSeen(true)
+                    }
                 }
             }
         )
@@ -389,7 +411,9 @@ private fun AppNavHost(
     bottomBarClearance: Dp,
     onNavigateToTab: (MainTab) -> Unit,
     onSheetVisibilityChange: (Boolean) -> Unit,
-    onSettingsAtBottomChange: (Boolean) -> Unit
+    onSettingsAtBottomChange: (Boolean) -> Unit,
+    onHistoryAtTopChange: (Boolean) -> Unit,
+    onOpenGestureGuide: () -> Unit
 ) {
     NavHost(
         navController = navController,
@@ -434,6 +458,7 @@ private fun AppNavHost(
                 viewModel = historyViewModel,
                 bottomBarClearance = bottomBarClearance,
                 onBack = { navController.popBackStack() },
+                onAtTopChange = onHistoryAtTopChange,
                 onSelectEntry = { entry ->
                     if (entry.type == HistoryType.CALCULATION) {
                         calculatorViewModel.loadFromHistory(
@@ -455,6 +480,7 @@ private fun AppNavHost(
                 onBack = { onNavigateToTab(MainTab.CALCULATOR) },
                 onOpenHistory = { navController.navigate(ROUTE_HISTORY) },
                 onOpenAbout = { navController.navigate(ROUTE_ABOUT) },
+                onOpenGestureGuide = onOpenGestureGuide,
                 onAtBottomChange = onSettingsAtBottomChange
             )
         }

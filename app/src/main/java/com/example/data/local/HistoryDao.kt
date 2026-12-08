@@ -31,6 +31,9 @@ interface HistoryDao {
     @Query("DELETE FROM history WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM history WHERE type = :type")
+    suspend fun clearByType(type: HistoryType)
+
     @Query("DELETE FROM history")
     suspend fun clearAll()
 }

@@ -44,6 +44,8 @@ object CalcTheme {
         @Composable get() = LocalPopupSurface.current
     val themeMode: AppThemeMode
         @Composable get() = LocalThemeMode.current
+    val isNeumorphic: Boolean
+        @Composable get() = LocalThemeMode.current == AppThemeMode.SOFT_NEUMORPHIC && !LocalPopupSurface.current
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,6 +126,7 @@ fun CalculatorTheme(
         AppThemeMode.LIGHT -> LightCalcColors
         AppThemeMode.DARK -> DarkCalcColors
         AppThemeMode.OPTICAL_RAIN_GLASS -> OpticalRainGlassCalcColors
+        AppThemeMode.SOFT_NEUMORPHIC -> SoftNeumorphicCalcColors
         AppThemeMode.SOFT_OFF_WHITE -> SoftOffWhiteCalcColors
         AppThemeMode.CREAMY_OAT_MILK -> CreamyOatMilkCalcColors
         AppThemeMode.WARM_SEPIA -> WarmSepiaCalcColors

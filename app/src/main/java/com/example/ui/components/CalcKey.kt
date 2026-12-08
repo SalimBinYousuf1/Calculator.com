@@ -71,14 +71,16 @@ fun CalcKey(
     val colors = CalcTheme.colors
     val typography = CalcTheme.typography
     val displayStyle = CalcTheme.displayStyle
+    val isNeumorphic = CalcTheme.isNeumorphic
     val reduceMotion = isReduceMotionEnabled()
     val haptic = LocalHapticFeedback.current
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
+    val pressedScale = if (isNeumorphic) 0.98f else 0.93f
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && !reduceMotion) 0.93f else 1f,
+        targetValue = if (isPressed && !reduceMotion) pressedScale else 1f,
         animationSpec = if (isPressed || reduceMotion) {
             tween(durationMillis = if (reduceMotion) 0 else 70)
         } else {
@@ -115,6 +117,8 @@ fun CalcKey(
     )
 
     val textColor = contentColorOverride ?: when {
+        isNeumorphic && (isOperator || isActive) -> colors.accent
+        isNeumorphic && keyType == CalcKeyType.FUNCTION -> colors.textSecondary
         isOperator -> Color.White
         isActive -> colors.segmentActiveText
         else -> colors.textPrimary
@@ -153,13 +157,24 @@ fun CalcKey(
     }
     val topSheen = if (isOperator || isActive) Color.White.copy(alpha = 0.24f) else colors.glassSpecularSheen
 
-    Box(
-        modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+    val surfaceModifier = if (isNeumorphic) {
+        if (isPressed || isActive) {
+            Modifier.neumorphicInset(
+                shape = shape,
+                surfaceColor = colors.surface,
+                offset = 4.dp,
+                blurRadius = 8.dp
+            )
+        } else {
+            Modifier.neumorphicRaised(
+                shape = shape,
+                surfaceColor = colors.surface,
+                offset = 5.dp,
+                blurRadius = 10.dp
+            )
+        }
+    } else {
+        Modifier
             .shadow(
                 elevation = if (isPressed) 1.dp else if (isOperator) 9.dp else 5.dp,
                 shape = shape,
@@ -181,6 +196,17 @@ fun CalcKey(
                 )
             }
             .border(0.95.dp, borderBrush, shape)
+    }
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .then(surfaceModifier)
+            .clip(shape)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,

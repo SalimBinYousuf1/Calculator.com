@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
@@ -94,6 +95,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenGestureGuide: () -> Unit = {},
     onAtBottomChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     bottomBarClearance: Dp = 0.dp
@@ -218,6 +220,7 @@ fun SettingsScreen(
                             AppThemeMode.LIGHT -> stringResource(R.string.theme_light)
                             AppThemeMode.DARK -> stringResource(R.string.theme_dark)
                             AppThemeMode.OPTICAL_RAIN_GLASS -> stringResource(R.string.theme_optical_rain_glass)
+                            AppThemeMode.SOFT_NEUMORPHIC -> stringResource(R.string.theme_soft_neumorphic)
                             AppThemeMode.SOFT_OFF_WHITE -> stringResource(R.string.theme_soft_off_white)
                             AppThemeMode.CREAMY_OAT_MILK -> stringResource(R.string.theme_creamy_oat_milk)
                             AppThemeMode.WARM_SEPIA -> stringResource(R.string.theme_warm_sepia)
@@ -249,6 +252,14 @@ fun SettingsScreen(
                         },
                         onClick = { activePicker = PickerType.FONT_SIZE },
                         testTag = "setting_font_size_row"
+                    )
+                    SettingsInsetDivider()
+                    SettingsNavRow(
+                        icon = Icons.Outlined.TouchApp,
+                        title = stringResource(R.string.setting_gesture_guide),
+                        value = stringResource(R.string.setting_gesture_guide_value),
+                        onClick = onOpenGestureGuide,
+                        testTag = "setting_gesture_guide_row"
                     )
                 }
 
@@ -596,6 +607,7 @@ private fun OptionPickerDialog(
             Triple(stringResource(R.string.theme_light), settings.theme == AppThemeMode.LIGHT) { viewModel.setTheme(AppThemeMode.LIGHT) },
             Triple(stringResource(R.string.theme_dark), settings.theme == AppThemeMode.DARK) { viewModel.setTheme(AppThemeMode.DARK) },
             Triple(stringResource(R.string.theme_optical_rain_glass), settings.theme == AppThemeMode.OPTICAL_RAIN_GLASS) { viewModel.setTheme(AppThemeMode.OPTICAL_RAIN_GLASS) },
+            Triple(stringResource(R.string.theme_soft_neumorphic), settings.theme == AppThemeMode.SOFT_NEUMORPHIC) { viewModel.setTheme(AppThemeMode.SOFT_NEUMORPHIC) },
             Triple(stringResource(R.string.theme_soft_off_white), settings.theme == AppThemeMode.SOFT_OFF_WHITE) { viewModel.setTheme(AppThemeMode.SOFT_OFF_WHITE) },
             Triple(stringResource(R.string.theme_creamy_oat_milk), settings.theme == AppThemeMode.CREAMY_OAT_MILK) { viewModel.setTheme(AppThemeMode.CREAMY_OAT_MILK) },
             Triple(stringResource(R.string.theme_warm_sepia), settings.theme == AppThemeMode.WARM_SEPIA) { viewModel.setTheme(AppThemeMode.WARM_SEPIA) },

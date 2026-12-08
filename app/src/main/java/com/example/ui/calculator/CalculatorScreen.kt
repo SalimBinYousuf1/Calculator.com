@@ -7,7 +7,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -557,9 +556,7 @@ private fun CalculatorDisplayArea(
                         Box(
                             modifier = Modifier
                                 .size(copyPillSize)
-                                .clip(CircleShape)
-                                .background(colors.copyButtonBg)
-                                .border(1.dp, colors.copyButtonBorder, CircleShape),
+                                .sleekPillButton(CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

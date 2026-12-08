@@ -60,6 +60,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.local.HistoryType
 import com.example.data.prefs.AppThemeMode
+import com.example.data.prefs.CalculatorMode
 import com.example.data.prefs.UserSettings
 import com.example.ui.about.AboutScreen
 import com.example.ui.calculator.AdvancedCalculatorScreen
@@ -377,7 +378,11 @@ private fun AppNavHost(
             AdvancedCalculatorScreen(
                 viewModel = calculatorViewModel,
                 settings = settings,
-                bottomBarClearance = bottomBarClearance
+                bottomBarClearance = bottomBarClearance,
+                onShakeToBasic = {
+                    calculatorViewModel.setMode(CalculatorMode.BASIC)
+                    onNavigateToTab(MainTab.CALCULATOR)
+                }
             )
         }
         composable(ROUTE_HISTORY) {

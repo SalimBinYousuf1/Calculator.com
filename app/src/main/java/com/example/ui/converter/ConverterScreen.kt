@@ -899,9 +899,7 @@ private fun ConversionValueCard(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.copyButtonBg)
-                            .border(1.dp, colors.copyButtonBorder, CircleShape),
+                            .sleekPillButton(CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

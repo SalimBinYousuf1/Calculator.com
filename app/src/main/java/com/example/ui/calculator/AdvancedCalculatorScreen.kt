@@ -3,11 +3,12 @@ package com.example.ui.calculator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -35,9 +36,11 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +63,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.expression.BinaryOp
@@ -68,6 +74,7 @@ import com.example.core.expression.PostfixOp
 import com.example.core.expression.PrefixFunc
 import com.example.core.math.AngleMode
 import com.example.core.math.CalcError
+import com.example.core.sensors.ShakeDetector
 import com.example.data.prefs.UserSettings
 import com.example.ui.components.CalcKey
 import com.example.ui.components.CalcKeyType
@@ -81,12 +88,59 @@ fun AdvancedCalculatorScreen(
     viewModel: CalculatorViewModel,
     settings: UserSettings,
     modifier: Modifier = Modifier,
-    bottomBarClearance: Dp = 0.dp
+    bottomBarClearance: Dp = 0.dp,
+    onShakeToBasic: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val latestOnShake by rememberUpdatedState(onShakeToBasic)
     val haptic = LocalHapticFeedback.current
     val reduceMotion = isReduceMotionEnabled()
+
+    DisposableEffect(context, lifecycleOwner) {
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (sensorManager != null && accelerometer != null) {
+            val detector = ShakeDetector(onShake = { latestOnShake() })
+            var registered = false
+            val registerIfNeeded = {
+                if (!registered) {
+                    detector.reset()
+                    registered = sensorManager.registerListener(
+                        detector,
+                        accelerometer,
+                        SensorManager.SENSOR_DELAY_GAME
+                    )
+                }
+            }
+            val unregisterIfNeeded = {
+                if (registered) {
+                    sensorManager.unregisterListener(detector)
+                    registered = false
+                }
+            }
+
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                registerIfNeeded()
+            }
+
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> registerIfNeeded()
+                    Lifecycle.Event.ON_PAUSE -> unregisterIfNeeded()
+                    else -> Unit
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                unregisterIfNeeded()
+            }
+        } else {
+            onDispose { }
+        }
+    }
 
     val shakeOffset = remember { Animatable(0f) }
     val resultAlpha = remember { Animatable(1f) }
@@ -402,9 +456,7 @@ private fun AdvancedDisplayHeader(
                     Box(
                         modifier = Modifier
                             .size(if (compact) 30.dp else 34.dp)
-                            .clip(CircleShape)
-                            .background(colors.copyButtonBg)
-                            .border(1.dp, colors.copyButtonBorder, CircleShape),
+                            .sleekPillButton(CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

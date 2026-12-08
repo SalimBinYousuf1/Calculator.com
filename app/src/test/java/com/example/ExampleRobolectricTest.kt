@@ -1,6 +1,9 @@
 package com.example
 
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -17,7 +20,10 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
+import com.example.core.sensors.ShakeDetector
 import com.example.data.prefs.AppThemeMode
+import com.example.ui.theme.DarkCalcColors
+import com.example.ui.theme.LightCalcColors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -27,7 +33,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.SensorEventBuilder
+import org.robolectric.shadows.ShadowSensor
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w412dp-h915dp")
@@ -425,5 +434,70 @@ class ExampleRobolectricTest {
             .assertTextEquals("0")
         composeRule.onNodeWithTag("calculator_expression_text", useUnmergedTree = true)
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun copyIconTokens_areLightBlueInLightAndDarkThemes() {
+        assertEquals(Color(0xFF4BA8FF), LightCalcColors.copyButtonIcon)
+        assertEquals(Color(0xFF6EC0FF), DarkCalcColors.copyButtonIcon)
+    }
+
+    @Test
+    fun shakeDetector_ignoresSlowTiltAndSingleBump_triggersOnTwoPeaks() {
+        var shakes = 0
+        val detector = ShakeDetector(onShake = { shakes++ })
+
+        // Slow orientation rotation (~1g total): no shake
+        detector.onAcceleration(0f, 9.81f, 0f, 100L)
+        detector.onAcceleration(9.81f, 0f, 0f, 300L)
+        detector.onAcceleration(0f, 0f, 9.81f, 500L)
+        assertEquals(0, shakes)
+
+        // Two shake peaks >= 2g separated by >100ms within 750ms window -> triggers once
+        detector.onAcceleration(22f, 0f, 0f, 1000L)
+        assertEquals(0, shakes)
+        detector.onAcceleration(-22f, 0f, 0f, 1180L)
+        assertEquals(1, shakes)
+    }
+
+    @Test
+    fun advancedMode_shakeLaunchesBasicCalculatorAndRestoresPortrait() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val shadowSm = Shadows.shadowOf(sensorManager)
+        val accelSensor = ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER)
+        shadowSm.addSensor(accelSensor)
+
+        dismissGestureGuideIfPresent()
+        composeRule.onNodeWithTag("tab_advanced").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            composeRule.activity.requestedOrientation
+        )
+
+        val event1 = SensorEventBuilder.newBuilder()
+            .setSensor(accelSensor)
+            .setTimestamp(1_000_000_000L)
+            .setValues(floatArrayOf(24f, 0f, 0f))
+            .build()
+        val event2 = SensorEventBuilder.newBuilder()
+            .setSensor(accelSensor)
+            .setTimestamp(1_200_000_000L)
+            .setValues(floatArrayOf(-24f, 0f, 0f))
+            .build()
+
+        composeRule.runOnUiThread {
+            shadowSm.sendSensorEventToListeners(event1)
+            shadowSm.sendSensorEventToListeners(event2)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("key_c").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("key_c").assertIsDisplayed()
+        assertEquals(
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+            composeRule.activity.requestedOrientation
+        )
     }
 }

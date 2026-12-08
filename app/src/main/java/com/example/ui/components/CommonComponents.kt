@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.prefs.AppThemeMode
 import com.example.ui.theme.CalcTheme
 import com.example.ui.theme.PopupSurfaceTheme
 
@@ -106,6 +107,10 @@ fun isReduceMotionEnabled(): Boolean {
 
 @Composable
 fun SilkGlassBackdrop(modifier: Modifier = Modifier) {
+    if (CalcTheme.themeMode == AppThemeMode.OPTICAL_RAIN_GLASS) {
+        OpticalRainGlassBackdrop(modifier = modifier)
+        return
+    }
     val colors = CalcTheme.colors
     Canvas(
         modifier = modifier
@@ -453,17 +458,17 @@ fun BottomTabBar(
     val colors = CalcTheme.colors
     val reduceMotion = isReduceMotionEnabled()
 
-    // Floating translucent Apple Liquid Glass pill shell (blur-like frosted translucency in both themes)
-    val pillTop = if (colors.isDark) Color(0xA82B2E39) else Color(0xB2FFFFFF)
-    val pillBottom = if (colors.isDark) Color(0x8C151821) else Color(0x8FF0F3FA)
-    val rimTop = if (colors.isDark) Color(0x5EFFFFFF) else Color(0xFCFFFFFF)
-    val rimBottom = if (colors.isDark) Color(0x1AFFFFFF) else Color(0x70C4C9D9)
+    // Match raised digit button fill, rim, sheen, and soft shadow for every theme
+    val pillTop = colors.keyNeutral
+    val pillBottom = colors.keyNeutralBottom
+    val rimTop = colors.keyBorder
+    val rimBottom = colors.keyBorderBottom
 
-    // Sliding liquid glass lens indicator (monochrome frosted sheen, no yellow accent)
-    val lensTop = if (colors.isDark) Color(0x57FFFFFF) else Color(0xF5FFFFFF)
-    val lensBottom = if (colors.isDark) Color(0x28FFFFFF) else Color(0xCCE9ECF6)
-    val lensBorderTop = if (colors.isDark) Color(0x78FFFFFF) else Color(0xFFFFFFFF)
-    val lensBorderBottom = if (colors.isDark) Color(0x24FFFFFF) else Color(0x7AD0D5E3)
+    // Sliding raised active capsule indicator matched to each theme's surface
+    val lensTop = if (colors.isDark) Color(0x47FFFFFF) else colors.surface.copy(alpha = 0.94f)
+    val lensBottom = if (colors.isDark) Color(0x22FFFFFF) else colors.surfaceGlassBottom
+    val lensBorderTop = colors.keyBorder
+    val lensBorderBottom = colors.keyBorderBottom
 
     BoxWithConstraints(
         modifier = modifier
@@ -489,32 +494,32 @@ fun BottomTabBar(
                 .fillMaxWidth()
                 .height(pillHeight)
                 .shadow(
-                    elevation = 20.dp,
+                    elevation = 8.dp,
                     shape = CircleShape,
                     clip = false,
-                    ambientColor = if (colors.isDark) Color(0x7A000000) else Color(0x26000000),
-                    spotColor = if (colors.isDark) Color(0x90000000) else Color(0x30000000)
+                    ambientColor = colors.softShadow,
+                    spotColor = colors.softShadow
                 )
                 .clip(CircleShape)
                 .background(Brush.verticalGradient(listOf(pillTop, pillBottom)))
                 .drawWithContent {
                     drawContent()
-                    // Subtle upper-rim refractive glass gloss inside pill
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(colors.glassSpecularSheen, Color.Transparent),
                             startY = 0f,
-                            endY = size.height * 0.36f
+                            endY = size.height * 0.40f
                         ),
-                        size = Size(size.width, size.height * 0.36f)
+                        size = Size(size.width, size.height * 0.40f)
                     )
                 }
                 .border(
-                    width = 1.05.dp,
+                    width = 0.95.dp,
                     brush = Brush.verticalGradient(listOf(rimTop, rimBottom)),
                     shape = CircleShape
                 )
                 .padding(4.dp)
+                .testTag("bottom_floating_pill")
         ) {
             val tabCount = MainTab.entries.size
             val tabWidth = maxWidth / tabCount
@@ -532,14 +537,14 @@ fun BottomTabBar(
                 label = "liquid_tab_slide"
             )
 
-            // Liquid glass active circle/capsule lens behind selected tab
+            // Raised active capsule indicator behind selected tab
             Box(
                 modifier = Modifier
                     .offset(x = animatedOffset)
                     .width(tabWidth)
                     .fillMaxHeight()
                     .shadow(
-                        elevation = 6.dp,
+                        elevation = 4.dp,
                         shape = CircleShape,
                         clip = false,
                         ambientColor = colors.softShadow,
@@ -551,11 +556,11 @@ fun BottomTabBar(
                         drawContent()
                         drawRect(
                             brush = Brush.verticalGradient(
-                                colors = listOf(Color.White.copy(alpha = if (colors.isDark) 0.24f else 0.45f), Color.Transparent),
+                                colors = listOf(colors.glassSpecularSheen, Color.Transparent),
                                 startY = 0f,
-                                endY = size.height * 0.5f
+                                endY = size.height * 0.45f
                             ),
-                            size = Size(size.width, size.height * 0.5f)
+                            size = Size(size.width, size.height * 0.45f)
                         )
                     }
                     .border(

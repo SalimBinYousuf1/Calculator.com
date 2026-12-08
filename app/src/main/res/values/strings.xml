@@ -33,8 +33,8 @@
     <!-- First-install Gesture Guide -->
     <string name="gesture_guide_title">Quick Gestures</string>
     <string name="gesture_guide_subtitle">Navigate smoothly with simple swipes</string>
-    <string name="gesture_guide_theme_title">Switch Light &amp; Dark Theme</string>
-    <string name="gesture_guide_theme_desc">Swipe up on any screen to toggle the theme anytime.</string>
+    <string name="gesture_guide_theme_title">Switch Themes Anytime</string>
+    <string name="gesture_guide_theme_desc">Swipe up on Calculator, Advanced, or the bottom of Settings to cycle Light, Dark, Optical Rain Glass, Soft Off-White, Creamy Oat Milk, and Warm Sepia themes.</string>
     <string name="gesture_guide_scientific_title">Open Scientific Mode</string>
     <string name="gesture_guide_scientific_desc">Swipe left or right on the calculator for scientific keys, and use the Basic tab to return.</string>
     <string name="gesture_guide_got_it">Got it</string>
@@ -248,6 +248,10 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="theme_optical_rain_glass">Optical Rain Glass</string>
+    <string name="theme_soft_off_white">Soft Off-White</string>
+    <string name="theme_creamy_oat_milk">Creamy Oat Milk</string>
+    <string name="theme_warm_sepia">Warm Sepia</string>
 
     <string name="setting_display_style">Display Style</string>
     <string name="style_modern">Modern</string>

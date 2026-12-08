@@ -16,7 +16,15 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "calculator_settings")
 
-enum class AppThemeMode { SYSTEM, LIGHT, DARK }
+enum class AppThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+    OPTICAL_RAIN_GLASS,
+    SOFT_OFF_WHITE,
+    CREAMY_OAT_MILK,
+    WARM_SEPIA
+}
 enum class DisplayStyle { MODERN, CLASSIC }
 enum class FontSizeOption(val scale: Float) {
     SMALL(0.85f),
@@ -29,7 +37,7 @@ enum class DefaultCategorySetting { LENGTH, LAST_USED }
 enum class AutoRefreshMode { NEVER, DAILY, WHEN_OPENED }
 
 data class UserSettings(
-    val theme: AppThemeMode = AppThemeMode.SYSTEM,
+    val theme: AppThemeMode = AppThemeMode.LIGHT,
     val displayStyle: DisplayStyle = DisplayStyle.MODERN,
     val fontSize: FontSizeOption = FontSizeOption.LARGE,
     val darkModeOverride: Boolean? = null,
@@ -79,7 +87,7 @@ class SettingsStore(private val context: Context) {
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
         UserSettings(
-            theme = prefs[Keys.THEME]?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() } ?: AppThemeMode.SYSTEM,
+            theme = prefs[Keys.THEME]?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() } ?: AppThemeMode.LIGHT,
             displayStyle = prefs[Keys.DISPLAY_STYLE]?.let { runCatching { DisplayStyle.valueOf(it) }.getOrNull() } ?: DisplayStyle.MODERN,
             fontSize = prefs[Keys.FONT_SIZE]?.let { runCatching { FontSizeOption.valueOf(it) }.getOrNull() } ?: FontSizeOption.LARGE,
             darkModeOverride = when (prefs[Keys.DARK_MODE_OVERRIDE]) {

@@ -20,10 +20,20 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
+import com.example.core.sensors.LiftToPortraitDetector
 import com.example.core.sensors.ShakeDetector
 import com.example.data.prefs.AppThemeMode
+import com.example.ui.theme.CreamyOatMilkCalcColors
+import com.example.ui.theme.CreamyOatMilkPopupCalcColors
 import com.example.ui.theme.DarkCalcColors
 import com.example.ui.theme.LightCalcColors
+import com.example.ui.theme.OpticalRainGlassCalcColors
+import com.example.ui.theme.OpticalRainGlassPopupCalcColors
+import com.example.ui.theme.SoftOffWhiteCalcColors
+import com.example.ui.theme.SoftOffWhitePopupCalcColors
+import com.example.ui.theme.WarmSepiaCalcColors
+import com.example.ui.theme.WarmSepiaPopupCalcColors
+import com.example.ui.theme.asPopup
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -164,10 +174,14 @@ class ExampleRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("key_c").assertIsDisplayed()
 
-        // Swipe right also opens Scientific mode
+        // Swipe right opens Scientific mode, and swiping left in Scientific mode returns to Basic
         composeRule.onRoot().performTouchInput { swipeRight() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("back_to_basic_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_mode_segment_0", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("key_c").assertIsDisplayed()
     }
 
     @Test
@@ -372,14 +386,76 @@ class ExampleRobolectricTest {
             .performScrollTo()
             .assertIsDisplayed()
 
-        // Swipe up from bottom bar into Converter toggles Dark -> Light
+        // Swipe up across the center of Unit Converter does NOT change theme (stays DARK)
         composeRule.onRoot().performTouchInput {
-            swipeUp(startY = bottom * 0.95f, endY = bottom * 0.55f)
+            swipeUp(startY = centerY * 0.85f, endY = centerY * 0.25f)
+        }
+        composeRule.waitForIdle()
+        assertEquals(
+            AppThemeMode.DARK,
+            runBlocking { app.container.settingsStore.settings.first().theme }
+        )
+
+        // Swipe up in Scientific mode cycles Dark -> Optical Rain Glass (3rd theme)
+        composeRule.onNodeWithTag("tab_calculator").performClick()
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput {
+            swipeUp(startY = centerY, endY = centerY * 0.4f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.OPTICAL_RAIN_GLASS }
+        }
+        composeRule.onNodeWithTag("optical_rain_glass_backdrop").assertExists()
+
+        // Swipe up in Advanced mode cycles Optical Rain Glass -> Soft Off-White
+        composeRule.onNodeWithTag("tab_advanced").performClick()
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput {
+            swipeUp(startY = centerY, endY = centerY * 0.4f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.SOFT_OFF_WHITE }
+        }
+
+        // Navigate to Settings: swiping up while scrolling Settings does NOT change theme
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_scroll_column").performTouchInput {
+            swipeUp(startY = centerY * 0.85f, endY = centerY * 0.25f)
+        }
+        composeRule.waitForIdle()
+        assertEquals(
+            AppThemeMode.SOFT_OFF_WHITE,
+            runBlocking { app.container.settingsStore.settings.first().theme }
+        )
+
+        // Scroll Settings all the way to the lowermost position, then swipe up to cycle remaining themes
+        composeRule.onNodeWithTag("reset_settings_button").performScrollTo()
+        composeRule.onNodeWithTag("settings_scroll_column").performTouchInput {
+            swipeUp(startY = bottom * 0.8f, endY = top)
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onRoot().performTouchInput {
+            swipeUp(startY = centerY, endY = centerY * 0.4f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.CREAMY_OAT_MILK }
+        }
+        composeRule.onRoot().performTouchInput {
+            swipeUp(startY = centerY, endY = centerY * 0.4f)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.WARM_SEPIA }
+        }
+        composeRule.onRoot().performTouchInput {
+            swipeUp(startY = centerY, endY = centerY * 0.4f)
         }
         composeRule.waitUntil(timeoutMillis = 3000) {
             runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.LIGHT }
         }
-        assertEquals(AppThemeMode.LIGHT, runBlocking { app.container.settingsStore.settings.first().theme })
     }
 
     @Test
@@ -499,5 +575,132 @@ class ExampleRobolectricTest {
             android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
             composeRule.activity.requestedOrientation
         )
+    }
+
+    @Test
+    fun advancedMode_swipeLaunchesBasicCalculatorAndRestoresPortrait() {
+        dismissGestureGuideIfPresent()
+        composeRule.onNodeWithTag("tab_advanced").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            composeRule.activity.requestedOrientation
+        )
+
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("key_c").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("key_c").assertIsDisplayed()
+        assertEquals(
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+            composeRule.activity.requestedOrientation
+        )
+    }
+
+    @Test
+    fun newThemes_resolveOpaquePopupPalettes() {
+        assertEquals(OpticalRainGlassPopupCalcColors, OpticalRainGlassCalcColors.asPopup())
+        assertEquals(SoftOffWhitePopupCalcColors, SoftOffWhiteCalcColors.asPopup())
+        assertEquals(CreamyOatMilkPopupCalcColors, CreamyOatMilkCalcColors.asPopup())
+        assertEquals(WarmSepiaPopupCalcColors, WarmSepiaCalcColors.asPopup())
+    }
+
+    @Test
+    fun liftToPortraitDetector_ignoresInitialUpright_triggersWhenLiftedFromLandscape() {
+        var lifts = 0
+        val detector = LiftToPortraitDetector(onLiftToPortrait = { lifts++ })
+
+        // Already upright before settling into landscape -> no false trigger
+        detector.onAcceleration(0f, 9.6f, 1.5f, 100L)
+        detector.onAcceleration(0f, 9.5f, 1.5f, 300L)
+        assertEquals(0, lifts)
+
+        // User holds phone in landscape/tilted posture
+        detector.onAcceleration(9.4f, 1.0f, 2.5f, 500L)
+        detector.onAcceleration(9.2f, 1.2f, 2.6f, 650L)
+        assertEquals(0, lifts)
+
+        // User lifts top of phone up toward upright portrait keeping base in hand
+        detector.onAcceleration(1.2f, 8.8f, 3.8f, 820L)
+        detector.onAcceleration(0.5f, 9.3f, 2.5f, 960L)
+        assertEquals(1, lifts)
+    }
+
+    @Test
+    fun advancedMode_liftUpToPortraitLaunchesBasicCalculator() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val shadowSm = Shadows.shadowOf(sensorManager)
+        val accelSensor = ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER)
+        shadowSm.addSensor(accelSensor)
+
+        dismissGestureGuideIfPresent()
+        composeRule.onNodeWithTag("tab_advanced").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            composeRule.activity.requestedOrientation
+        )
+
+        val landscape1 = SensorEventBuilder.newBuilder()
+            .setSensor(accelSensor)
+            .setTimestamp(1_000_000_000L)
+            .setValues(floatArrayOf(9.4f, 0.8f, 2.4f))
+            .build()
+        val landscape2 = SensorEventBuilder.newBuilder()
+            .setSensor(accelSensor)
+            .setTimestamp(1_160_000_000L)
+            .setValues(floatArrayOf(9.3f, 1.0f, 2.5f))
+            .build()
+        val lift1 = SensorEventBuilder.newBuilder()
+            .setSensor(accelSensor)
+            .setTimestamp(1_340_000_000L)
+            .setValues(floatArrayOf(0.8f, 9.0f, 3.6f))
+            .build()
+        val lift2 = SensorEventBuilder.newBuilder()
+            .setSensor(accelSensor)
+            .setTimestamp(1_500_000_000L)
+            .setValues(floatArrayOf(0.4f, 9.4f, 2.4f))
+            .build()
+
+        composeRule.runOnUiThread {
+            shadowSm.sendSensorEventToListeners(landscape1)
+            shadowSm.sendSensorEventToListeners(landscape2)
+            shadowSm.sendSensorEventToListeners(lift1)
+            shadowSm.sendSensorEventToListeners(lift2)
+        }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("key_c").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("key_c").assertIsDisplayed()
+        assertEquals(
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+            composeRule.activity.requestedOrientation
+        )
+    }
+
+    @Test
+    fun defaultTheme_isLight_andSwipesDarkThenOpticalRainGlass() {
+        val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
+        val initialTheme = runBlocking { app.container.settingsStore.settings.first().theme }
+        assertEquals(AppThemeMode.LIGHT, initialTheme)
+
+        ensureBasicMode()
+        composeRule.onRoot().performTouchInput { swipeUp() }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.DARK }
+        }
+        composeRule.onRoot().performTouchInput { swipeUp() }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.OPTICAL_RAIN_GLASS }
+        }
+        composeRule.onNodeWithTag("optical_rain_glass_backdrop").assertExists()
+    }
+
+    @Test
+    fun minifyButton_isRemovedFromCalculator() {
+        ensureBasicMode()
+        composeRule.onNodeWithTag("minify_calculator_button").assertDoesNotExist()
     }
 }

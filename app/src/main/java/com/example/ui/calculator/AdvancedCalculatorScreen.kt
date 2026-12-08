@@ -11,6 +11,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,14 +41,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -74,6 +84,7 @@ import com.example.core.expression.PostfixOp
 import com.example.core.expression.PrefixFunc
 import com.example.core.math.AngleMode
 import com.example.core.math.CalcError
+import com.example.core.sensors.LiftToPortraitDetector
 import com.example.core.sensors.ShakeDetector
 import com.example.data.prefs.UserSettings
 import com.example.ui.components.CalcKey
@@ -81,6 +92,7 @@ import com.example.ui.components.CalcKeyType
 import com.example.ui.components.isReduceMotionEnabled
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -102,21 +114,30 @@ fun AdvancedCalculatorScreen(
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         if (sensorManager != null && accelerometer != null) {
-            val detector = ShakeDetector(onShake = { latestOnShake() })
+            val shakeDetector = ShakeDetector(onShake = { latestOnShake() })
+            val liftDetector = LiftToPortraitDetector(onLiftToPortrait = { latestOnShake() })
             var registered = false
             val registerIfNeeded = {
                 if (!registered) {
-                    detector.reset()
-                    registered = sensorManager.registerListener(
-                        detector,
+                    shakeDetector.reset()
+                    liftDetector.reset()
+                    val shakeOk = sensorManager.registerListener(
+                        shakeDetector,
                         accelerometer,
                         SensorManager.SENSOR_DELAY_GAME
                     )
+                    val liftOk = sensorManager.registerListener(
+                        liftDetector,
+                        accelerometer,
+                        SensorManager.SENSOR_DELAY_GAME
+                    )
+                    registered = shakeOk || liftOk
                 }
             }
             val unregisterIfNeeded = {
                 if (registered) {
-                    sensorManager.unregisterListener(detector)
+                    sensorManager.unregisterListener(shakeDetector)
+                    sensorManager.unregisterListener(liftDetector)
                     registered = false
                 }
             }
@@ -168,12 +189,55 @@ fun AdvancedCalculatorScreen(
         }
     }
 
+    var actualScrolledHorizontalPx by remember { mutableFloatStateOf(0f) }
+    val advSwipeNestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                actualScrolledHorizontalPx += abs(consumed.x)
+                return Offset.Zero
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .statusBarsPadding()
             .padding(bottom = bottomBarClearance)
+            .nestedScroll(advSwipeNestedScroll)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    actualScrolledHorizontalPx = 0f
+                    val pointerId = down.id
+                    var prevPos = down.position
+                    var totalDx = 0f
+                    var totalDy = 0f
+
+                    while (true) {
+                        val event = awaitPointerEvent(pass = PointerEventPass.Final)
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if (!change.pressed) break
+                        totalDx += change.position.x - prevPos.x
+                        totalDy += change.position.y - prevPos.y
+                        prevPos = change.position
+                    }
+
+                    val minSwipePx = 72.dp.toPx()
+                    val didNotActuallyScroll = actualScrolledHorizontalPx < abs(totalDx) * 0.25f
+                    if (abs(totalDx) > minSwipePx &&
+                        abs(totalDx) > abs(totalDy) * 1.35f &&
+                        didNotActuallyScroll
+                    ) {
+                        latestOnShake()
+                    }
+                }
+            }
     ) {
         val availWidth = this@BoxWithConstraints.maxWidth
         val availHeight = this@BoxWithConstraints.maxHeight

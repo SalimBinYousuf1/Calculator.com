@@ -40,12 +40,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -55,6 +58,9 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -131,6 +137,20 @@ fun CalculatorScreen(
         }
     }
 
+    var actualScrolledHorizontalPx by remember { mutableFloatStateOf(0f) }
+    val modeSwipeNestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                actualScrolledHorizontalPx += abs(consumed.x)
+                return Offset.Zero
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -138,37 +158,37 @@ fun CalculatorScreen(
             .statusBarsPadding()
             .padding(bottom = bottomBarClearance)
             .focusRequester(focusRequester)
+            .nestedScroll(modeSwipeNestedScroll)
             .pointerInput(state.mode) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    actualScrolledHorizontalPx = 0f
                     val pointerId = down.id
                     var prevPos = down.position
                     var totalDx = 0f
                     var totalDy = 0f
-                    var consumedHorizontal = 0f
 
                     while (true) {
                         val event = awaitPointerEvent(pass = PointerEventPass.Final)
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                         if (!change.pressed) break
-                        val stepDx = change.position.x - prevPos.x
-                        val stepDy = change.position.y - prevPos.y
+                        totalDx += change.position.x - prevPos.x
+                        totalDy += change.position.y - prevPos.y
                         prevPos = change.position
-                        totalDx += stepDx
-                        totalDy += stepDy
-                        if (change.isConsumed) {
-                            consumedHorizontal += abs(stepDx)
-                        }
                     }
 
                     val minSwipePx = 72.dp.toPx()
-                    val mostlyUnconsumed = consumedHorizontal < abs(totalDx) * 0.45f
-                    if (state.mode == CalculatorMode.BASIC &&
-                        abs(totalDx) > minSwipePx &&
+                    val didNotActuallyScroll = actualScrolledHorizontalPx < abs(totalDx) * 0.25f
+                    if (abs(totalDx) > minSwipePx &&
                         abs(totalDx) > abs(totalDy) * 1.35f &&
-                        mostlyUnconsumed
+                        didNotActuallyScroll
                     ) {
-                        viewModel.setMode(CalculatorMode.SCIENTIFIC)
+                        val nextMode = if (state.mode == CalculatorMode.BASIC) {
+                            CalculatorMode.SCIENTIFIC
+                        } else {
+                            CalculatorMode.BASIC
+                        }
+                        viewModel.setMode(nextMode)
                     }
                 }
             }

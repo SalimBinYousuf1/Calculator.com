@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Science
@@ -35,9 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,9 +108,13 @@ class MainActivity : ComponentActivity() {
             val settings = loadedSettings ?: UserSettings(hasSeenGestureGuide = true)
             val systemDark = isSystemInDarkTheme()
             val isDarkTheme = when (settings.theme) {
-                AppThemeMode.LIGHT -> false
-                AppThemeMode.DARK -> true
+                AppThemeMode.DARK,
+                AppThemeMode.OPTICAL_RAIN_GLASS -> true
                 AppThemeMode.SYSTEM -> settings.darkModeOverride ?: systemDark
+                AppThemeMode.LIGHT,
+                AppThemeMode.SOFT_OFF_WHITE,
+                AppThemeMode.CREAMY_OAT_MILK,
+                AppThemeMode.WARM_SEPIA -> false
             }
 
             val view = LocalView.current
@@ -169,6 +179,7 @@ fun CalculatorAppContent(
     )
 
     var isPickerSheetOpen by remember { mutableStateOf(false) }
+    var isSettingsAtBottom by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     DisposableEffect(currentRoute) {
@@ -214,51 +225,81 @@ fun CalculatorAppContent(
         }
     }
 
-    fun toggleTheme() {
-        val nextTheme = if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK
-        coroutineScope.launch {
-            container.settingsStore.setTheme(nextTheme)
+    fun nextThemeFor(current: AppThemeMode, dark: Boolean): AppThemeMode = when (current) {
+        AppThemeMode.SYSTEM -> if (dark) AppThemeMode.LIGHT else AppThemeMode.DARK
+        AppThemeMode.LIGHT -> AppThemeMode.DARK
+        AppThemeMode.DARK -> AppThemeMode.OPTICAL_RAIN_GLASS
+        AppThemeMode.OPTICAL_RAIN_GLASS -> AppThemeMode.SOFT_OFF_WHITE
+        AppThemeMode.SOFT_OFF_WHITE -> AppThemeMode.CREAMY_OAT_MILK
+        AppThemeMode.CREAMY_OAT_MILK -> AppThemeMode.WARM_SEPIA
+        AppThemeMode.WARM_SEPIA -> AppThemeMode.LIGHT
+    }
+
+    val latestRoute by rememberUpdatedState(currentRoute)
+    val latestSettingsAtBottom by rememberUpdatedState(isSettingsAtBottom)
+    val latestPickerOpen by rememberUpdatedState(isPickerSheetOpen)
+    val latestGuideOpen by rememberUpdatedState(showFirstInstallGuide)
+    val latestTheme by rememberUpdatedState(settings.theme)
+    val latestIsDark by rememberUpdatedState(isDarkTheme)
+
+    var actualScrolledVerticalPx by remember { mutableFloatStateOf(0f) }
+    val themeNestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                actualScrolledVerticalPx += abs(consumed.y)
+                return Offset.Zero
+            }
         }
     }
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(isDarkTheme, isPickerSheetOpen, showFirstInstallGuide) {
+            .nestedScroll(themeNestedScroll)
+            .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    actualScrolledVerticalPx = 0f
+                    val wasSettingsAtBottomOnDown = latestSettingsAtBottom
+                    val routeAtDown = latestRoute
                     val pointerId = down.id
                     val startPos = down.position
                     var prevPos = startPos
                     var totalDx = 0f
                     var totalDy = 0f
-                    var consumedVertical = 0f
 
                     while (true) {
                         val event = awaitPointerEvent(pass = PointerEventPass.Final)
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                         if (!change.pressed) break
-                        val stepDx = change.position.x - prevPos.x
-                        val stepDy = change.position.y - prevPos.y
+                        totalDx += change.position.x - prevPos.x
+                        totalDy += change.position.y - prevPos.y
                         prevPos = change.position
-                        totalDx += stepDx
-                        totalDy += stepDy
-                        if (change.isConsumed) {
-                            consumedVertical += abs(stepDy)
-                        }
                     }
 
-                    val minSwipeUpPx = 56.dp.toPx()
-                    val startedNearTopOrBottomEdge =
+                    val minSwipeUpPx = 48.dp.toPx()
+                    val startedNearEdge =
                         startPos.y >= size.height - 96.dp.toPx() || startPos.y <= 96.dp.toPx()
-                    val mostlyUnconsumed = consumedVertical < abs(totalDy) * 0.45f
-                    if (!isPickerSheetOpen &&
-                        !showFirstInstallGuide &&
+                    val didNotActuallyScroll = actualScrolledVerticalPx < abs(totalDy) * 0.25f
+                    val routeAllowedForThemeSwipe = when (routeAtDown) {
+                        ROUTE_CALCULATOR, ROUTE_ADVANCED -> didNotActuallyScroll || startedNearEdge
+                        ROUTE_SETTINGS -> wasSettingsAtBottomOnDown && actualScrolledVerticalPx < 8.dp.toPx()
+                        else -> false
+                    }
+                    if (!latestPickerOpen &&
+                        !latestGuideOpen &&
                         totalDy < -minSwipeUpPx &&
-                        abs(totalDy) > abs(totalDx) * 1.4f &&
-                        (mostlyUnconsumed || startedNearTopOrBottomEdge)
+                        abs(totalDy) > abs(totalDx) * 1.25f &&
+                        routeAllowedForThemeSwipe
                     ) {
-                        toggleTheme()
+                        val next = nextThemeFor(latestTheme, latestIsDark)
+                        coroutineScope.launch {
+                            container.settingsStore.setTheme(next)
+                        }
                     }
                 }
             }
@@ -290,7 +331,8 @@ fun CalculatorAppContent(
                         settings = settings,
                         bottomBarClearance = 0.dp,
                         onNavigateToTab = ::navigateToTab,
-                        onSheetVisibilityChange = { isPickerSheetOpen = it }
+                        onSheetVisibilityChange = { isPickerSheetOpen = it },
+                        onSettingsAtBottomChange = { isSettingsAtBottom = it }
                     )
                 }
             }
@@ -310,7 +352,8 @@ fun CalculatorAppContent(
                         settings = settings,
                         bottomBarClearance = 0.dp,
                         onNavigateToTab = ::navigateToTab,
-                        onSheetVisibilityChange = { isPickerSheetOpen = it }
+                        onSheetVisibilityChange = { isPickerSheetOpen = it },
+                        onSettingsAtBottomChange = { isSettingsAtBottom = it }
                     )
                 }
                 if (showMainBar) {
@@ -345,7 +388,8 @@ private fun AppNavHost(
     settings: UserSettings,
     bottomBarClearance: Dp,
     onNavigateToTab: (MainTab) -> Unit,
-    onSheetVisibilityChange: (Boolean) -> Unit
+    onSheetVisibilityChange: (Boolean) -> Unit,
+    onSettingsAtBottomChange: (Boolean) -> Unit
 ) {
     NavHost(
         navController = navController,
@@ -410,7 +454,8 @@ private fun AppNavHost(
                 bottomBarClearance = bottomBarClearance,
                 onBack = { onNavigateToTab(MainTab.CALCULATOR) },
                 onOpenHistory = { navController.navigate(ROUTE_HISTORY) },
-                onOpenAbout = { navController.navigate(ROUTE_ABOUT) }
+                onOpenAbout = { navController.navigate(ROUTE_ABOUT) },
+                onAtBottomChange = onSettingsAtBottomChange
             )
         }
         composable(ROUTE_ABOUT) {

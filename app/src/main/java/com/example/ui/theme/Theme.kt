@@ -21,6 +21,7 @@ import com.example.data.prefs.FontSizeOption
 
 val LocalDisplayStyle = staticCompositionLocalOf { DisplayStyle.MODERN }
 val LocalPopupSurface = staticCompositionLocalOf { false }
+val LocalThemeMode = staticCompositionLocalOf { AppThemeMode.LIGHT }
 
 private object NoIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode {
@@ -41,6 +42,8 @@ object CalcTheme {
         @Composable get() = LocalDisplayStyle.current
     val isPopupSurface: Boolean
         @Composable get() = LocalPopupSurface.current
+    val themeMode: AppThemeMode
+        @Composable get() = LocalThemeMode.current
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,13 +120,16 @@ fun CalculatorTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val useDark = when (themeMode) {
-        AppThemeMode.LIGHT -> false
-        AppThemeMode.DARK -> true
-        AppThemeMode.SYSTEM -> darkModeOverride ?: systemDark
+    val calcColors = when (themeMode) {
+        AppThemeMode.LIGHT -> LightCalcColors
+        AppThemeMode.DARK -> DarkCalcColors
+        AppThemeMode.OPTICAL_RAIN_GLASS -> OpticalRainGlassCalcColors
+        AppThemeMode.SOFT_OFF_WHITE -> SoftOffWhiteCalcColors
+        AppThemeMode.CREAMY_OAT_MILK -> CreamyOatMilkCalcColors
+        AppThemeMode.WARM_SEPIA -> WarmSepiaCalcColors
+        AppThemeMode.SYSTEM -> if (darkModeOverride ?: systemDark) DarkCalcColors else LightCalcColors
     }
-
-    val calcColors = if (useDark) DarkCalcColors else LightCalcColors
+    val useDark = calcColors.isDark
     val calcTypography = remember(fontSizeOption) {
         buildCalcTypography(fontSizeOption.scale)
     }
@@ -161,7 +167,8 @@ fun CalculatorTheme(
     CompositionLocalProvider(
         LocalCalcColors provides calcColors,
         LocalCalcTypography provides calcTypography,
-        LocalDisplayStyle provides displayStyle
+        LocalDisplayStyle provides displayStyle,
+        LocalThemeMode provides themeMode
     ) {
         MaterialTheme(
             colorScheme = materialColorScheme,

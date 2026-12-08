@@ -7,9 +7,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,22 +33,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -74,14 +69,11 @@ import com.example.core.expression.PrefixFunc
 import com.example.core.math.AngleMode
 import com.example.core.math.CalcError
 import com.example.data.prefs.UserSettings
-import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CalcKey
 import com.example.ui.components.CalcKeyType
 import com.example.ui.components.isReduceMotionEnabled
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
-import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -93,8 +85,6 @@ fun AdvancedCalculatorScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     val reduceMotion = isReduceMotionEnabled()
 
@@ -134,35 +124,34 @@ fun AdvancedCalculatorScreen(
         val availWidth = this@BoxWithConstraints.maxWidth
         val availHeight = this@BoxWithConstraints.maxHeight
         val isWideLandscape = availWidth >= availHeight && availWidth >= 560.dp
+        val showCopy = state.activeError == null &&
+            (state.expressionText.isNotEmpty() || state.displayValue != "0" || state.justEvaluated)
 
         if (isWideLandscape) {
             val isTightHeight = availHeight < 420.dp
-            val gap = if (isTightHeight) 5.dp else 7.dp
-            val displayReserve = if (isTightHeight) 92.dp else 120.dp
-            val keypadHeight = (availHeight - displayReserve - 10.dp).coerceAtLeast(250.dp)
-            val rowHeight = ((keypadHeight - gap * 4) / 5f).coerceIn(48.dp, 68.dp)
+            val gap = when {
+                availHeight < 340.dp -> 4.dp
+                isTightHeight -> 5.dp
+                else -> 7.dp
+            }
+            val displayReserve = (availHeight * 0.24f).coerceIn(72.dp, 120.dp)
+            val keypadHeight = (availHeight - displayReserve - 12.dp).coerceAtLeast(170.dp)
+            val rowHeight = ((keypadHeight - gap * 4) / 5f).coerceIn(30.dp, 68.dp)
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = if (isTightHeight) 4.dp else 8.dp),
+                    .padding(horizontal = if (availWidth < 620.dp) 10.dp else 14.dp, vertical = if (isTightHeight) 4.dp else 8.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 AdvancedDisplayHeader(
                     state = state,
+                    showCopyButton = showCopy,
                     compact = isTightHeight,
                     shakeOffsetPx = shakeOffset.value,
                     resultAlpha = resultAlpha.value,
-                    onSwipeDelete = { viewModel.onBackspace() },
                     onToggleAngleMode = { viewModel.toggleAngleMode() },
-                    onCopyDisplay = {
-                        if (copyAdvToClipboard(context, state.displayValue)) {
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
-                            }
-                        }
-                    },
+                    onCopyDisplay = { copyAdvToClipboard(context, state.displayValue) },
                     modifier = Modifier.weight(1f, fill = false)
                 )
 
@@ -177,50 +166,40 @@ fun AdvancedCalculatorScreen(
                 )
             }
         } else {
-            val gap = 6.dp
-            val neededScroll = availHeight < 700.dp
+            val horizontalPad = if (availWidth < 360.dp) 10.dp else 14.dp
+            val gap = if (availHeight < 640.dp) 5.dp else 6.dp
+            val displayReserve = (availHeight * 0.20f).coerceIn(74.dp, 124.dp)
+            val idealRowHeight = ((availHeight - displayReserve - 24.dp - gap * 9) / 10f)
+                .coerceIn(36.dp, 50.dp)
+            val neededScroll = availHeight < (displayReserve + idealRowHeight * 10 + gap * 9 + 24.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (neededScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = horizontalPad, vertical = 6.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 AdvancedDisplayHeader(
                     state = state,
-                    compact = false,
+                    showCopyButton = showCopy,
+                    compact = availHeight < 580.dp,
                     shakeOffsetPx = shakeOffset.value,
                     resultAlpha = resultAlpha.value,
-                    onSwipeDelete = { viewModel.onBackspace() },
                     onToggleAngleMode = { viewModel.toggleAngleMode() },
-                    onCopyDisplay = {
-                        if (copyAdvToClipboard(context, state.displayValue)) {
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
-                            }
-                        }
-                    }
+                    onCopyDisplay = { copyAdvToClipboard(context, state.displayValue) }
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 PortraitFallbackAdvancedKeypad(
                     state = state,
-                    rowHeight = 48.dp,
+                    rowHeight = idealRowHeight,
                     gap = gap,
                     hapticsEnabled = settings.haptics,
                     viewModel = viewModel
                 )
             }
         }
-
-        AppSnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp)
-        )
     }
 }
 
@@ -228,17 +207,16 @@ fun AdvancedCalculatorScreen(
 @Composable
 private fun AdvancedDisplayHeader(
     state: CalculatorUiState,
+    showCopyButton: Boolean,
     compact: Boolean,
     shakeOffsetPx: Float,
     resultAlpha: Float,
-    onSwipeDelete: () -> Unit,
     onToggleAngleMode: () -> Unit,
     onCopyDisplay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = CalcTheme.colors
     val typography = CalcTheme.typography
-    var dragAccumulated by remember { mutableFloatStateOf(0f) }
 
     val errorReason = when (state.activeError) {
         CalcError.DivisionByZero -> stringResource(R.string.error_reason_div_zero)
@@ -285,29 +263,19 @@ private fun AdvancedDisplayHeader(
     }
 
     val mainFontSize = when {
-        compact && mainText.length > 14 -> 26.sp
-        compact -> 34.sp
-        mainText.length > 14 -> 34.sp
-        mainText.length > 9 -> 42.sp
-        else -> 48.sp
+        compact && mainText.length > 14 -> 24.sp
+        compact -> 30.sp
+        mainText.length > 14 -> 32.sp
+        mainText.length > 9 -> 40.sp
+        else -> 46.sp
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragAccumulated = 0f },
-                    onHorizontalDrag = { _, dragAmount -> dragAccumulated += dragAmount },
-                    onDragEnd = {
-                        if (abs(dragAccumulated) > 48f) onSwipeDelete()
-                        dragAccumulated = 0f
-                    }
-                )
-            }
             .combinedClickable(
                 onClick = {},
-                onLongClick = onCopyDisplay
+                onLongClick = { if (showCopyButton) onCopyDisplay() }
             )
             .padding(horizontal = 4.dp)
             .offset { IntOffset(shakeOffsetPx.roundToInt(), 0) },
@@ -422,7 +390,7 @@ private fun AdvancedDisplayHeader(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (state.activeError == null) {
+            if (showCopyButton) {
                 Box(
                     modifier = Modifier
                         .size(if (compact) 40.dp else 48.dp)
@@ -433,14 +401,16 @@ private fun AdvancedDisplayHeader(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .sleekPillButton(CircleShape),
+                            .size(if (compact) 30.dp else 34.dp)
+                            .clip(CircleShape)
+                            .background(colors.copyButtonBg)
+                            .border(1.dp, colors.copyButtonBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentCopy,
                             contentDescription = stringResource(R.string.cd_copy),
-                            tint = colors.textSecondary,
+                            tint = colors.copyButtonIcon,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -493,9 +463,12 @@ private fun LandscapeTenColumnKeypad(
     } else {
         stringResource(R.string.angle_rad)
     }
-    val sciStyle = CalcTheme.typography.keyLabelFunction.copy(fontSize = 14.5.sp, lineHeight = 17.sp)
-    val digitStyle = CalcTheme.typography.keyLabelSmall.copy(fontSize = 20.sp, lineHeight = 24.sp)
-    val radius = (rowHeight * 0.42f).coerceIn(14.dp, 22.dp)
+    val sciFontSp = (rowHeight.value * 0.30f).coerceIn(10.5f, 14.5f).sp
+    val digitFontSp = (rowHeight.value * 0.42f).coerceIn(13.5f, 20f).sp
+    val sciStyle = CalcTheme.typography.keyLabelFunction.copy(fontSize = sciFontSp, lineHeight = sciFontSp * 1.15f)
+    val digitStyle = CalcTheme.typography.keyLabelSmall.copy(fontSize = digitFontSp, lineHeight = digitFontSp * 1.15f)
+    val radius = (rowHeight * 0.42f).coerceIn(10.dp, 22.dp)
+    val iconSize = (rowHeight * 0.44f).coerceIn(14.dp, 22.dp)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -513,7 +486,7 @@ private fun LandscapeTenColumnKeypad(
             Spacer(modifier = Modifier.width(3.dp))
 
             CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.FUNCTION, { viewModel.onAllClear() }, Modifier.weight(1f).height(rowHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, textStyleOverride = digitStyle, contentColorOverride = colors.clearBlue, testTag = "adv_key_c")
-            CalcKey("", stringResource(R.string.cd_key_backspace), CalcKeyType.FUNCTION, { viewModel.onBackspace() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, iconOverride = Icons.AutoMirrored.Outlined.Backspace, contentColorOverride = colors.errorText, testTag = "adv_key_backspace")
+            CalcKey("", stringResource(R.string.cd_key_backspace), CalcKeyType.FUNCTION, { viewModel.onBackspace() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, iconOverride = Icons.AutoMirrored.Outlined.Backspace, iconSize = iconSize, contentColorOverride = colors.errorText, testTag = "adv_key_backspace")
             CalcKey("%", stringResource(R.string.cd_key_percent), CalcKeyType.FUNCTION, { viewModel.onPercent() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, textStyleOverride = digitStyle, testTag = "adv_key_percent")
             CalcKey("÷", stringResource(R.string.cd_key_divide), CalcKeyType.OPERATOR, { viewModel.onOperator(BinaryOp.DIV) }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = radius, textStyleOverride = digitStyle, testTag = "adv_key_div")
         }
@@ -729,9 +702,12 @@ private fun PortraitFallbackAdvancedKeypad(
     } else {
         stringResource(R.string.angle_rad)
     }
-    val sciStyle = CalcTheme.typography.keyLabelFunction.copy(fontSize = 13.5.sp, lineHeight = 16.sp)
-    val digitStyle = CalcTheme.typography.keyLabelSmall.copy(fontSize = 20.sp, lineHeight = 24.sp)
-    val radius = 16.dp
+    val sciFontSp = (rowHeight.value * 0.29f).coerceIn(11f, 13.5f).sp
+    val digitFontSp = (rowHeight.value * 0.42f).coerceIn(15f, 20f).sp
+    val sciStyle = CalcTheme.typography.keyLabelFunction.copy(fontSize = sciFontSp, lineHeight = sciFontSp * 1.15f)
+    val digitStyle = CalcTheme.typography.keyLabelSmall.copy(fontSize = digitFontSp, lineHeight = digitFontSp * 1.15f)
+    val radius = (rowHeight * 0.34f).coerceIn(10.dp, 16.dp)
+    val iconSize = (rowHeight * 0.46f).coerceIn(15.dp, 22.dp)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -789,7 +765,7 @@ private fun PortraitFallbackAdvancedKeypad(
         val colors = CalcTheme.colors
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             CalcKey("C", stringResource(R.string.cd_key_clear), CalcKeyType.FUNCTION, { viewModel.onAllClear() }, Modifier.weight(1f).height(rowHeight), onLongClick = { viewModel.onAllClear() }, hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, textStyleOverride = digitStyle, contentColorOverride = colors.clearBlue, testTag = "adv_key_c")
-            CalcKey("", stringResource(R.string.cd_key_backspace), CalcKeyType.FUNCTION, { viewModel.onBackspace() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, iconOverride = Icons.AutoMirrored.Outlined.Backspace, contentColorOverride = colors.errorText, testTag = "adv_key_backspace")
+            CalcKey("", stringResource(R.string.cd_key_backspace), CalcKeyType.FUNCTION, { viewModel.onBackspace() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, iconOverride = Icons.AutoMirrored.Outlined.Backspace, iconSize = iconSize, contentColorOverride = colors.errorText, testTag = "adv_key_backspace")
             CalcKey("%", stringResource(R.string.cd_key_percent), CalcKeyType.FUNCTION, { viewModel.onPercent() }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, textStyleOverride = digitStyle, testTag = "adv_key_percent")
             CalcKey("÷", stringResource(R.string.cd_key_divide), CalcKeyType.OPERATOR, { viewModel.onOperator(BinaryOp.DIV) }, Modifier.weight(1f).height(rowHeight), hapticsEnabled = hapticsEnabled, cornerRadiusOverride = 22.dp, textStyleOverride = digitStyle, testTag = "adv_key_div")
         }

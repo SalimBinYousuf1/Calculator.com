@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,13 +32,11 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,14 +52,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.currency.CountryCurrencyCatalog
 import com.example.core.currency.WorldRegion
-import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CircularIconButton
 import com.example.ui.components.FlagIcon
 import com.example.ui.components.LiquidGlassChip
 import com.example.ui.components.sleekGlassCard
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
-import kotlinx.coroutines.launch
 import java.math.RoundingMode
 
 @Composable
@@ -72,8 +69,6 @@ fun RatesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = CalcTheme.colors
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
     var expandedCode by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var selectedRegion by remember { mutableStateOf(WorldRegion.ALL) }
@@ -84,13 +79,18 @@ fun RatesScreen(
             .sortedBy { it.code }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
+        val horizontalPad = when {
+            maxWidth < 330.dp -> 12.dp
+            maxWidth < 370.dp -> 16.dp
+            else -> 20.dp
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -100,8 +100,8 @@ fun RatesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 20.dp),
+                    .height(52.dp)
+                    .padding(horizontal = horizontalPad),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -113,7 +113,13 @@ fun RatesScreen(
                 Text(
                     text = stringResource(R.string.rates_title),
                     style = CalcTheme.typography.screenTitle,
-                    color = colors.textPrimary
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
                 )
                 CircularIconButton(
                     icon = Icons.Outlined.Refresh,
@@ -125,7 +131,7 @@ fun RatesScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                    .padding(horizontal = horizontalPad, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 SearchField(
@@ -154,7 +160,7 @@ fun RatesScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .padding(horizontal = horizontalPad, vertical = 12.dp)
                         .sleekGlassCard(RoundedCornerShape(22.dp))
                         .padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -179,7 +185,7 @@ fun RatesScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(horizontal = horizontalPad, vertical = 8.dp)
                         .sleekGlassCard(RoundedCornerShape(22.dp))
                 ) {
                     itemsIndexed(sortedRates, key = { _, item -> item.code }) { idx, info ->
@@ -248,20 +254,13 @@ fun RatesScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     IconButton(
-                                        onClick = {
-                                            if (copyLine(context, rateLine)) {
-                                                scope.launch {
-                                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                                    snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
-                                                }
-                                            }
-                                        },
+                                        onClick = { copyLine(context, rateLine) },
                                         modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.ContentCopy,
                                             contentDescription = stringResource(R.string.cd_copy),
-                                            tint = colors.textSecondary,
+                                            tint = colors.copyButtonIcon,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -278,12 +277,5 @@ fun RatesScreen(
                 }
             }
         }
-
-        AppSnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp)
-        )
     }
 }

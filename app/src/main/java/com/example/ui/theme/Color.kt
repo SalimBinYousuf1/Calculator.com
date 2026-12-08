@@ -37,6 +37,9 @@ data class CalcColors(
     val glassHighlight: Color,
     val glassRimBottom: Color,
     val softShadow: Color,
+    val copyButtonBg: Color,
+    val copyButtonBorder: Color,
+    val copyButtonIcon: Color,
     val isDark: Boolean
 )
 
@@ -72,6 +75,9 @@ val LightCalcColors = CalcColors(
     glassHighlight = Color(0xF5FFFFFF),
     glassRimBottom = Color(0x6CCAD0DF),
     softShadow = Color(0x18000000),
+    copyButtonBg = Color(0xFFBEF7CC),
+    copyButtonBorder = Color(0xFF77DC94),
+    copyButtonIcon = Color(0xFF0E5A28),
     isDark = false
 )
 
@@ -107,6 +113,9 @@ val DarkCalcColors = CalcColors(
     glassHighlight = Color(0x4DFFFFFF),
     glassRimBottom = Color(0x16FFFFFF),
     softShadow = Color(0x57000000),
+    copyButtonBg = Color(0xFFA7F3BE),
+    copyButtonBorder = Color(0xFF6CD98E),
+    copyButtonIcon = Color(0xFF0A461E),
     isDark = true
 )
 
@@ -142,6 +151,9 @@ val LightPopupCalcColors = CalcColors(
     glassHighlight = Color(0xFFD5D9E4),
     glassRimBottom = Color(0xFFD5D9E4),
     softShadow = Color(0x18000000),
+    copyButtonBg = Color(0xFFBEF7CC),
+    copyButtonBorder = Color(0xFF77DC94),
+    copyButtonIcon = Color(0xFF0E5A28),
     isDark = false
 )
 
@@ -177,6 +189,9 @@ val DarkPopupCalcColors = CalcColors(
     glassHighlight = Color(0xFF3A3E4E),
     glassRimBottom = Color(0xFF3A3E4E),
     softShadow = Color(0x57000000),
+    copyButtonBg = Color(0xFFA7F3BE),
+    copyButtonBorder = Color(0xFF6CD98E),
+    copyButtonIcon = Color(0xFF0A461E),
     isDark = true
 )
 

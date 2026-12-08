@@ -5,9 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,8 +30,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CurrencyExchange
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.FormatSize
@@ -42,20 +39,17 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,36 +57,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.math.AngleMode
 import com.example.data.prefs.AppThemeMode
-import com.example.data.prefs.AutoRefreshMode
 import com.example.data.prefs.DefaultCategorySetting
 import com.example.data.prefs.DisplayStyle
 import com.example.data.prefs.FontSizeOption
 import com.example.ui.components.AppIconBadge
-import com.example.ui.components.AppSnackbarHost
 import com.example.ui.components.CircularIconButton
 import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.sleekGlassCard
 import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
 import com.example.ui.theme.PopupSurfaceTheme
-import java.text.DateFormat
-import java.util.Date
 
 private enum class PickerType {
-    THEME, DISPLAY_STYLE, FONT_SIZE, ANGLE_MODE, PRECISION, DEFAULT_CATEGORY, AUTO_REFRESH
+    THEME, DISPLAY_STYLE, FONT_SIZE, ANGLE_MODE, PRECISION, DEFAULT_CATEGORY
 }
 
 @Composable
@@ -108,28 +99,22 @@ fun SettingsScreen(
     val settings = state.settings
     val colors = CalcTheme.colors
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
-    val systemDark = isSystemInDarkTheme()
 
     var activePicker by remember { mutableStateOf<PickerType?>(null) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        viewModel.events.collect { event ->
-            when (event) {
-                SettingsEvent.RatesUpdated -> snackbarHostState.showSnackbar("Currency rates updated.")
-                SettingsEvent.RatesRefreshFailed -> snackbarHostState.showSnackbar("Could not update rates offline.")
-            }
-        }
-    }
-
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .statusBarsPadding()
     ) {
+        val horizontalPad = when {
+            maxWidth < 330.dp -> 12.dp
+            maxWidth < 370.dp -> 16.dp
+            else -> 20.dp
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -140,8 +125,8 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 20.dp),
+                    .height(52.dp)
+                    .padding(horizontal = horizontalPad),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -154,7 +139,13 @@ fun SettingsScreen(
                 Text(
                     text = stringResource(R.string.settings_title),
                     style = CalcTheme.typography.screenTitle,
-                    color = colors.textPrimary
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
                 )
                 CircularIconButton(
                     icon = Icons.Outlined.Info,
@@ -169,25 +160,27 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = horizontalPad, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // App Header Card
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(96.dp)
+                        .defaultMinSize(minHeight = 88.dp)
                         .sleekGlassCard(RoundedCornerShape(20.dp))
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AppIconBadge(size = 64.dp)
                     Spacer(modifier = Modifier.width(16.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.app_name),
                             style = CalcTheme.typography.appName,
-                            color = colors.textPrimary
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = stringResource(R.string.app_version),
@@ -197,7 +190,9 @@ fun SettingsScreen(
                         Text(
                             text = stringResource(R.string.app_tagline),
                             style = CalcTheme.typography.caption,
-                            color = colors.textSecondary
+                            color = colors.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -240,17 +235,6 @@ fun SettingsScreen(
                         onClick = { activePicker = PickerType.FONT_SIZE },
                         testTag = "setting_font_size_row"
                     )
-                    // Spec 6.10: Dark Mode switch ONLY shown when Theme is System
-                    if (settings.theme == AppThemeMode.SYSTEM) {
-                        SettingsInsetDivider()
-                        SettingsSwitchRow(
-                            icon = Icons.Outlined.DarkMode,
-                            title = stringResource(R.string.setting_dark_mode),
-                            checked = settings.darkModeOverride ?: systemDark,
-                            onCheckedChange = { viewModel.setDarkModeOverride(it) },
-                            testTag = "setting_dark_mode_switch"
-                        )
-                    }
                 }
 
                 // Calculation Section
@@ -336,34 +320,6 @@ fun SettingsScreen(
                         onClick = { activePicker = PickerType.DEFAULT_CATEGORY },
                         testTag = "setting_default_category_row"
                     )
-                    SettingsInsetDivider()
-                    val rateSubtitle = if (state.isRefreshingRates) {
-                        "Refreshing..."
-                    } else if (state.ratesFetchedAt > 0L) {
-                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                            .format(Date(state.ratesFetchedAt))
-                    } else {
-                        stringResource(R.string.setting_refresh_now)
-                    }
-                    SettingsNavRow(
-                        icon = Icons.Outlined.CurrencyExchange,
-                        title = stringResource(R.string.setting_currency_rates),
-                        value = rateSubtitle,
-                        onClick = { viewModel.refreshRatesNow() },
-                        testTag = "setting_currency_rates_row"
-                    )
-                    SettingsInsetDivider()
-                    SettingsNavRow(
-                        icon = Icons.Outlined.Sync,
-                        title = stringResource(R.string.setting_auto_refresh),
-                        value = when (settings.autoRefresh) {
-                            AutoRefreshMode.NEVER -> stringResource(R.string.auto_refresh_never)
-                            AutoRefreshMode.DAILY -> stringResource(R.string.auto_refresh_daily)
-                            AutoRefreshMode.WHEN_OPENED -> stringResource(R.string.auto_refresh_when_opened)
-                        },
-                        onClick = { activePicker = PickerType.AUTO_REFRESH },
-                        testTag = "setting_auto_refresh_row"
-                    )
                 }
 
                 // About Section
@@ -434,13 +390,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp + bottomBarClearance))
             }
         }
-
-        AppSnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + bottomBarClearance)
-        )
     }
 
     if (showClearHistoryDialog) {
@@ -540,6 +489,8 @@ private fun SettingsNavRow(
             text = title,
             style = CalcTheme.typography.rowTitle,
             color = colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         if (value != null) {
@@ -547,7 +498,9 @@ private fun SettingsNavRow(
                 text = value,
                 style = CalcTheme.typography.rowValue,
                 color = colors.textSecondary,
-                modifier = Modifier.padding(end = 6.dp)
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp, end = 6.dp)
             )
         }
         Icon(
@@ -649,11 +602,6 @@ private fun OptionPickerDialog(
         PickerType.DEFAULT_CATEGORY -> stringResource(R.string.setting_default_category) to listOf(
             Triple(stringResource(R.string.cat_length), settings.defaultCategory == DefaultCategorySetting.LENGTH) { viewModel.setDefaultCategory(DefaultCategorySetting.LENGTH) },
             Triple("Last used", settings.defaultCategory == DefaultCategorySetting.LAST_USED) { viewModel.setDefaultCategory(DefaultCategorySetting.LAST_USED) }
-        )
-        PickerType.AUTO_REFRESH -> stringResource(R.string.setting_auto_refresh) to listOf(
-            Triple(stringResource(R.string.auto_refresh_never), settings.autoRefresh == AutoRefreshMode.NEVER) { viewModel.setAutoRefresh(AutoRefreshMode.NEVER) },
-            Triple(stringResource(R.string.auto_refresh_daily), settings.autoRefresh == AutoRefreshMode.DAILY) { viewModel.setAutoRefresh(AutoRefreshMode.DAILY) },
-            Triple(stringResource(R.string.auto_refresh_when_opened), settings.autoRefresh == AutoRefreshMode.WHEN_OPENED) { viewModel.setAutoRefresh(AutoRefreshMode.WHEN_OPENED) }
         )
     }
 

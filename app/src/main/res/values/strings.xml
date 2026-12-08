@@ -30,6 +30,15 @@
     <string name="undo">Undo</string>
     <string name="close">Close</string>
 
+    <!-- First-install Gesture Guide -->
+    <string name="gesture_guide_title">Quick Gestures</string>
+    <string name="gesture_guide_subtitle">Navigate smoothly with simple swipes</string>
+    <string name="gesture_guide_theme_title">Switch Light &amp; Dark Theme</string>
+    <string name="gesture_guide_theme_desc">Swipe up on any screen to toggle the theme anytime.</string>
+    <string name="gesture_guide_scientific_title">Open Scientific Mode</string>
+    <string name="gesture_guide_scientific_desc">Swipe left or right on the calculator for scientific keys, and use the Basic tab to return.</string>
+    <string name="gesture_guide_got_it">Got it</string>
+
     <!-- Calculator Modes & Errors -->
     <string name="mode_basic">Basic</string>
     <string name="mode_scientific">Scientific</string>

@@ -46,7 +46,8 @@ data class UserSettings(
     val lastCategory: UnitCategory = UnitCategory.LENGTH,
     val favouriteCurrencies: Set<String> = emptySet(),
     val lastFromCurrency: String = "USD",
-    val lastToCurrency: String = "INR"
+    val lastToCurrency: String = "INR",
+    val hasSeenGestureGuide: Boolean = false
 ) {
     val unitPrecision: Int
         get() = if (precisionCustomized) precision else 6
@@ -73,6 +74,7 @@ class SettingsStore(private val context: Context) {
         val FAVOURITE_CURRENCIES = stringSetPreferencesKey("favourite_currencies")
         val LAST_FROM_CURRENCY = stringPreferencesKey("last_from_currency")
         val LAST_TO_CURRENCY = stringPreferencesKey("last_to_currency")
+        val HAS_SEEN_GESTURE_GUIDE = booleanPreferencesKey("has_seen_gesture_guide")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -98,7 +100,8 @@ class SettingsStore(private val context: Context) {
             lastCategory = prefs[Keys.LAST_CATEGORY]?.let { runCatching { UnitCategory.valueOf(it) }.getOrNull() } ?: UnitCategory.LENGTH,
             favouriteCurrencies = prefs[Keys.FAVOURITE_CURRENCIES] ?: emptySet(),
             lastFromCurrency = prefs[Keys.LAST_FROM_CURRENCY] ?: "USD",
-            lastToCurrency = prefs[Keys.LAST_TO_CURRENCY] ?: "INR"
+            lastToCurrency = prefs[Keys.LAST_TO_CURRENCY] ?: "INR",
+            hasSeenGestureGuide = prefs[Keys.HAS_SEEN_GESTURE_GUIDE] ?: false
         )
     }
 
@@ -175,12 +178,20 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    suspend fun setGestureGuideSeen(seen: Boolean) {
+        context.dataStore.edit { it[Keys.HAS_SEEN_GESTURE_GUIDE] = seen }
+    }
+
     suspend fun resetDefaults() {
         context.dataStore.edit { prefs ->
             val favs = prefs[Keys.FAVOURITE_CURRENCIES]
+            val guideSeen = prefs[Keys.HAS_SEEN_GESTURE_GUIDE]
             prefs.clear()
             if (favs != null) {
                 prefs[Keys.FAVOURITE_CURRENCIES] = favs
+            }
+            if (guideSeen != null) {
+                prefs[Keys.HAS_SEEN_GESTURE_GUIDE] = guideSeen
             }
         }
     }

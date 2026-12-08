@@ -64,6 +64,7 @@ fun CalcKey(
     cornerRadiusOverride: Dp? = null,
     textStyleOverride: TextStyle? = null,
     iconOverride: ImageVector? = null,
+    iconSize: Dp = 24.dp,
     contentColorOverride: Color? = null,
     testTag: String? = null
 ) {
@@ -208,7 +209,7 @@ fun CalcKey(
                 imageVector = iconOverride,
                 contentDescription = null,
                 tint = textColor,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(iconSize)
             )
         } else {
             Text(

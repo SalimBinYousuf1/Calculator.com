@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -101,12 +102,17 @@ fun HistoryScreen(
         groupEntriesByDay(state.entries, context)
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .statusBarsPadding()
     ) {
+        val horizontalPad = when {
+            maxWidth < 330.dp -> 12.dp
+            maxWidth < 370.dp -> 16.dp
+            else -> 20.dp
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -117,8 +123,8 @@ fun HistoryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 20.dp),
+                    .height(52.dp)
+                    .padding(horizontal = horizontalPad),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -131,7 +137,13 @@ fun HistoryScreen(
                 Text(
                     text = stringResource(R.string.history_title),
                     style = CalcTheme.typography.screenTitle,
-                    color = colors.textPrimary
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
                 )
                 CircularIconButton(
                     icon = Icons.Outlined.DeleteOutline,
@@ -154,7 +166,7 @@ fun HistoryScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = horizontalPad, vertical = 8.dp),
                 testTagPrefix = "history_filter"
             )
 
@@ -199,8 +211,8 @@ fun HistoryScreen(
                         .fillMaxWidth()
                         .weight(1f),
                     contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
+                        start = horizontalPad,
+                        end = horizontalPad,
                         top = 8.dp,
                         bottom = 12.dp + bottomBarClearance
                     ),
@@ -225,22 +237,8 @@ fun HistoryScreen(
                                     HistoryRowItem(
                                         entry = entry,
                                         onClick = { onSelectEntry(entry) },
-                                        onCopyResult = {
-                                            if (copyText(context, entry.displayResult)) {
-                                                scope.launch {
-                                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                                    snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
-                                                }
-                                            }
-                                        },
-                                        onCopyExpression = {
-                                            if (copyText(context, entry.expression)) {
-                                                scope.launch {
-                                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                                    snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
-                                                }
-                                            }
-                                        },
+                                        onCopyResult = { copyText(context, entry.displayResult) },
+                                        onCopyExpression = { copyText(context, entry.expression) },
                                         onDelete = {
                                             viewModel.deleteEntry(entry)
                                             scope.launch {

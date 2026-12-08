@@ -22,20 +22,26 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Functions
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -72,8 +78,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.ui.theme.CalcTheme
 import com.example.ui.theme.PopupSurfaceTheme
@@ -438,7 +447,8 @@ enum class MainTab(val route: String) {
 fun BottomTabBar(
     currentTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactHeight: Boolean = false
 ) {
     val colors = CalcTheme.colors
     val reduceMotion = isReduceMotionEnabled()
@@ -455,18 +465,29 @@ fun BottomTabBar(
     val lensBorderTop = if (colors.isDark) Color(0x78FFFFFF) else Color(0xFFFFFFFF)
     val lensBorderBottom = if (colors.isDark) Color(0x24FFFFFF) else Color(0x7AD0D5E3)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 6.dp),
+            .navigationBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
+        val isNarrow = maxWidth < 360.dp
+        val horizontalPad = if (isNarrow) 10.dp else 18.dp
+        val verticalPad = if (compactHeight) 4.dp else 6.dp
+        val pillHeight = when {
+            compactHeight -> 54.dp
+            isNarrow -> 58.dp
+            else -> 64.dp
+        }
+        val iconSize = if (isNarrow || compactHeight) 19.dp else 21.dp
+        val labelSize = if (isNarrow) 9.5.sp else 11.sp
+
         BoxWithConstraints(
             modifier = Modifier
+                .padding(horizontal = horizontalPad, vertical = verticalPad)
                 .widthIn(max = 460.dp)
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(pillHeight)
                 .shadow(
                     elevation = 20.dp,
                     shape = CircleShape,
@@ -553,6 +574,8 @@ fun BottomTabBar(
                     label = stringResource(R.string.tab_calculator),
                     selected = currentTab == MainTab.CALCULATOR,
                     reduceMotion = reduceMotion,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
                     onClick = { onSelectTab(MainTab.CALCULATOR) },
                     testTag = "tab_calculator",
                     modifier = Modifier.weight(1f)
@@ -562,6 +585,8 @@ fun BottomTabBar(
                     label = stringResource(R.string.tab_converter),
                     selected = currentTab == MainTab.CONVERTER,
                     reduceMotion = reduceMotion,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
                     onClick = { onSelectTab(MainTab.CONVERTER) },
                     testTag = "tab_converter",
                     modifier = Modifier.weight(1f)
@@ -571,6 +596,8 @@ fun BottomTabBar(
                     label = stringResource(R.string.tab_advanced),
                     selected = currentTab == MainTab.ADVANCED,
                     reduceMotion = reduceMotion,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
                     onClick = { onSelectTab(MainTab.ADVANCED) },
                     testTag = "tab_advanced",
                     modifier = Modifier.weight(1f)
@@ -580,6 +607,8 @@ fun BottomTabBar(
                     label = stringResource(R.string.tab_settings),
                     selected = currentTab == MainTab.SETTINGS,
                     reduceMotion = reduceMotion,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
                     onClick = { onSelectTab(MainTab.SETTINGS) },
                     testTag = "tab_settings",
                     modifier = Modifier.weight(1f)
@@ -595,6 +624,8 @@ private fun TabBarItem(
     label: String,
     selected: Boolean,
     reduceMotion: Boolean,
+    iconSize: Dp,
+    labelSize: TextUnit,
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier
@@ -622,6 +653,7 @@ private fun TabBarItem(
                 onClick = onClick
             )
             .semantics { this.selected = selected }
+            .padding(horizontal = 2.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -631,7 +663,7 @@ private fun TabBarItem(
             contentDescription = label,
             tint = tint,
             modifier = Modifier
-                .size(21.dp)
+                .size(iconSize)
                 .graphicsLayer {
                     scaleX = iconScale
                     scaleY = iconScale
@@ -641,12 +673,13 @@ private fun TabBarItem(
         Text(
             text = label,
             style = CalcTheme.typography.caption.copy(
-                fontSize = 11.sp,
+                fontSize = labelSize,
                 lineHeight = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             ),
             color = tint,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -839,5 +872,141 @@ fun ConfirmDialog(
                 }
             }
         )
+    }
+}
+
+@Composable
+fun GestureGuideDialog(
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        PopupSurfaceTheme { popupColors ->
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = popupColors.surface,
+                contentColor = popupColors.textPrimary,
+                shadowElevation = 16.dp,
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.dp, popupColors.glassHighlight),
+                modifier = Modifier
+                    .fillMaxWidth(0.90f)
+                    .widthIn(max = 380.dp)
+                    .heightIn(max = 520.dp)
+                    .testTag("gesture_guide_dialog")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(R.string.gesture_guide_title),
+                            style = CalcTheme.typography.screenTitle,
+                            color = popupColors.textPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.gesture_guide_subtitle),
+                            style = CalcTheme.typography.caption,
+                            color = popupColors.textSecondary
+                        )
+                    }
+
+                    GestureTipCard(
+                        primaryIcon = Icons.Outlined.ArrowUpward,
+                        secondaryIcon = Icons.Outlined.DarkMode,
+                        title = stringResource(R.string.gesture_guide_theme_title),
+                        description = stringResource(R.string.gesture_guide_theme_desc)
+                    )
+
+                    GestureTipCard(
+                        primaryIcon = Icons.Outlined.SwapHoriz,
+                        secondaryIcon = Icons.Outlined.Functions,
+                        title = stringResource(R.string.gesture_guide_scientific_title),
+                        description = stringResource(R.string.gesture_guide_scientific_desc)
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(CircleShape)
+                            .background(popupColors.accent)
+                            .clickable(role = Role.Button, onClick = onDismiss)
+                            .padding(vertical = 12.dp)
+                            .testTag("gesture_guide_dismiss"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.gesture_guide_got_it),
+                            style = CalcTheme.typography.segmentLabel.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GestureTipCard(
+    primaryIcon: ImageVector,
+    secondaryIcon: ImageVector,
+    title: String,
+    description: String
+) {
+    val colors = CalcTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .sleekGlassCard(RoundedCornerShape(16.dp), elevation = 2.dp)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(colors.pillGlassTop)
+                .border(1.dp, colors.glassHighlight, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Icon(
+                    imageVector = primaryIcon,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Icon(
+                    imageVector = secondaryIcon,
+                    contentDescription = null,
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = CalcTheme.typography.rowTitle.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary
+            )
+            Text(
+                text = description,
+                style = CalcTheme.typography.caption,
+                color = colors.textSecondary
+            )
+        }
     }
 }

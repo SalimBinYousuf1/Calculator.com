@@ -140,15 +140,8 @@ class ConverterViewModel(
                 }
             }
 
-            // Auto-refresh policy (Section 6.10)
-            if (initial.autoRefresh == AutoRefreshMode.WHEN_OPENED || initial.autoRefresh == AutoRefreshMode.DAILY) {
-                val currentRates = currencyRepository.rates.first()
-                val fetchedAt = currentRates.firstOrNull()?.fetchedAt ?: 0L
-                val isOlderThan24h = (System.currentTimeMillis() - fetchedAt) > 24L * 60 * 60 * 1000
-                if (isOlderThan24h) {
-                    refreshRates(silentOnError = true)
-                }
-            }
+            // Always refresh live rates automatically when user opens the app
+            refreshRates(silentOnError = true)
         }
     }
 

@@ -3,21 +3,25 @@ package com.example
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.prefs.AppThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -41,8 +45,18 @@ class ExampleRobolectricTest {
         }
     }
 
-    private fun ensureBasicMode() {
+    private fun dismissGestureGuideIfPresent() {
         composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("gesture_guide_dismiss", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        ) {
+            composeRule.onNodeWithTag("gesture_guide_dismiss", useUnmergedTree = true).performClick()
+            composeRule.waitForIdle()
+        }
+    }
+
+    private fun ensureBasicMode() {
+        dismissGestureGuideIfPresent()
         if (composeRule.onAllNodesWithTag("back_to_basic_button").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithTag("back_to_basic_button").performClick()
             composeRule.waitForIdle()
@@ -56,6 +70,23 @@ class ExampleRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
         assertEquals("Calculator", appName)
+    }
+
+    @Test
+    fun firstInstall_showsGestureGuideDialog_andDismisses() {
+        val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
+        runBlocking { app.container.settingsStore.setGestureGuideSeen(false) }
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("gesture_guide_dialog", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("gesture_guide_dismiss", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(true, runBlocking { app.container.settingsStore.settings.first().hasSeenGestureGuide })
     }
 
     @Test
@@ -96,10 +127,14 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun scientificMode_sinPiOver2InRad_displays1() {
+    fun scientificMode_swipeEntersScientific_sinPiOver2InRad_displays1_andBasicTabReturns() {
         ensureBasicMode()
-        composeRule.onNodeWithTag("scientific_toggle_button").performClick()
+        composeRule.onNodeWithTag("scientific_toggle_button").assertDoesNotExist()
+        composeRule.onRoot().performTouchInput { swipeLeft() }
         composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("calc_mode_segment_0", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_mode_segment_1", useUnmergedTree = true).assertIsDisplayed()
 
         // Toggle DEG -> RAD
         composeRule.onNodeWithTag("key_deg_rad").performClick()
@@ -114,13 +149,24 @@ class ExampleRobolectricTest {
 
         composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
             .assertTextEquals("1")
+
+        // Tap "Basic" segmented tab to return
+        composeRule.onNodeWithTag("calc_mode_segment_0", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("key_c").assertIsDisplayed()
+
+        // Swipe right also opens Scientific mode
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("back_to_basic_button").assertIsDisplayed()
     }
 
     @Test
-    fun navigationTabs_andSettingsDarkModeRule_work() {
-        composeRule.waitForIdle()
+    fun navigationTabs_andCleanedUpSettings_work() {
+        dismissGestureGuideIfPresent()
         composeRule.onNodeWithTag("tab_converter").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("converter_theme_toggle_button").assertDoesNotExist()
         composeRule.onNodeWithTag("unit_to_output", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
@@ -128,23 +174,23 @@ class ExampleRobolectricTest {
 
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitForIdle()
-        // When Theme is System (default), Dark Mode switch is visible
-        composeRule.onNodeWithTag("setting_dark_mode_switch", useUnmergedTree = true)
-            .performScrollTo()
-            .assertIsDisplayed()
+        composeRule.onNodeWithTag("setting_dark_mode_switch", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("setting_currency_rates_row", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("setting_auto_refresh_row", useUnmergedTree = true).assertDoesNotExist()
+
         composeRule.onNodeWithTag("setting_theme_row").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("picker_option_Light").performClick()
-        composeRule.waitUntil(timeoutMillis = 3000) {
-            composeRule.onAllNodesWithTag("setting_dark_mode_switch", useUnmergedTree = true)
-                .fetchSemanticsNodes().isEmpty()
-        }
-        composeRule.onNodeWithTag("setting_dark_mode_switch", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("setting_theme_row").assertIsDisplayed()
     }
 
     @Test
-    fun liveEvaluation_trailingOperator9x9x_andCopyButton_work() {
+    fun liveEvaluation_trailingOperator9x9x_andCopyButtonVisibilityAndNoSnackbar_work() {
         ensureBasicMode()
+        // Copy button stays hidden until user enters input or calculates
+        composeRule.onNodeWithTag("copy_result_button", useUnmergedTree = true).assertDoesNotExist()
+
         composeRule.onNodeWithTag("key_9").performClick()
         composeRule.onNodeWithTag("key_mul").performClick()
         composeRule.onNodeWithTag("key_9").performClick()
@@ -170,11 +216,12 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
             .assertTextEquals("81")
 
-        // Copy button at result copies "81" to clipboard
+        // Copy button is shown, copies "81" to clipboard, and does not show app snackbar
         composeRule.onNodeWithTag("copy_result_button", useUnmergedTree = true)
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("app_snackbar", useUnmergedTree = true).assertDoesNotExist()
         val cm = ApplicationProvider.getApplicationContext<Context>()
             .getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         assertEquals("81", cm.primaryClip?.getItemAt(0)?.text?.toString())
@@ -182,12 +229,13 @@ class ExampleRobolectricTest {
 
     @Test
     fun currencyConverter_allCountriesPicker_works() {
-        composeRule.waitForIdle()
+        dismissGestureGuideIfPresent()
         composeRule.onNodeWithTag("tab_converter").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("converter_segment_1").performClick()
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithTag("currency_refresh_button", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("currency_to_picker", useUnmergedTree = true)
             .performScrollTo()
             .performClick()
@@ -222,7 +270,7 @@ class ExampleRobolectricTest {
 
     @Test
     fun historyInsideSettings_opensAndNavigatesBack() {
-        composeRule.waitForIdle()
+        dismissGestureGuideIfPresent()
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitForIdle()
 
@@ -241,7 +289,7 @@ class ExampleRobolectricTest {
 
     @Test
     fun advancedTab_requestsLandscape_andExecutesComplexOpsAndMemory() {
-        composeRule.waitForIdle()
+        dismissGestureGuideIfPresent()
         composeRule.onNodeWithTag("tab_advanced").performClick()
         composeRule.waitForIdle()
 
@@ -294,37 +342,54 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun converterShowsAllEquivalenceRows_andThemeToggleSwitchesDarkAndLight() {
+    fun converterShowsSevenEquivalenceRows_andSwipeUpTogglesTheme() {
         val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
         ensureBasicMode()
 
-        // Top-right theme toggle on main Calculator screen switches Light -> Dark -> Light
-        composeRule.onNodeWithTag("theme_toggle_button").assertIsDisplayed().performClick()
+        // Top bar theme icon is removed
+        composeRule.onNodeWithTag("theme_toggle_button").assertDoesNotExist()
+
+        // Swipe up on Calculator toggles Light -> Dark
+        composeRule.onRoot().performTouchInput { swipeUp() }
         composeRule.waitUntil(timeoutMillis = 3000) {
-            composeRule.onAllNodes(hasContentDescription("Switch to light theme"))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithContentDescription("Switch to light theme").assertIsDisplayed()
-        composeRule.onNodeWithTag("theme_toggle_button").performClick()
-        composeRule.waitUntil(timeoutMillis = 3000) {
-            composeRule.onAllNodes(hasContentDescription("Switch to dark theme"))
-                .fetchSemanticsNodes().isNotEmpty()
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.DARK }
         }
 
-        // Navigate to Converter tab and check expanded equivalence rows (more than 4)
+        // Navigate to Converter tab and check expanded equivalence rows (6-7 visible, all scrollable)
         composeRule.onNodeWithTag("tab_converter").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("equiv_row_5", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("equiv_row_8", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
 
-        // Top-right theme toggle on Converter screen switches Light -> Dark
-        composeRule.onNodeWithTag("converter_theme_toggle_button").assertIsDisplayed().performClick()
-        composeRule.waitUntil(timeoutMillis = 3000) {
-            composeRule.onAllNodes(hasContentDescription("Switch to light theme"))
-                .fetchSemanticsNodes().isNotEmpty()
+        // Swipe up from bottom bar into Converter toggles Dark -> Light
+        composeRule.onRoot().performTouchInput {
+            swipeUp(startY = bottom * 0.95f, endY = bottom * 0.55f)
         }
-        assertEquals(AppThemeMode.DARK, runBlocking { app.container.settingsStore.settings.first().theme })
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runBlocking { app.container.settingsStore.settings.first().theme == AppThemeMode.LIGHT }
+        }
+        assertEquals(AppThemeMode.LIGHT, runBlocking { app.container.settingsStore.settings.first().theme })
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h460dp")
+    fun minifiedWindow_displaysFullDigitsAboveKeypadWithoutClipping() {
+        ensureBasicMode()
+        composeRule.onNodeWithTag("key_9").performClick()
+        composeRule.onNodeWithTag("key_9").performClick()
+        composeRule.onNodeWithTag("key_9").performClick()
+        composeRule.waitForIdle()
+
+        val displayNode = composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
+        displayNode.assertIsDisplayed().assertTextEquals("999")
+        val displayBounds = displayNode.getUnclippedBoundsInRoot()
+        val keyCBounds = composeRule.onNodeWithTag("key_c").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Display bottom (${displayBounds.bottom}) must stay above keypad top (${keyCBounds.top})",
+            displayBounds.bottom <= keyCBounds.top
+        )
     }
 
     @Test
@@ -359,6 +424,6 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
             .assertTextEquals("0")
         composeRule.onNodeWithTag("calculator_expression_text", useUnmergedTree = true)
-            .assertTextEquals("")
+            .assertDoesNotExist()
     }
 }

@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -62,6 +66,7 @@ import com.example.ui.calculator.AdvancedCalculatorScreen
 import com.example.ui.calculator.CalculatorScreen
 import com.example.ui.calculator.CalculatorViewModel
 import com.example.ui.components.BottomTabBar
+import com.example.ui.components.GestureGuideDialog
 import com.example.ui.components.MainTab
 import com.example.ui.components.SilkGlassBackdrop
 import com.example.ui.converter.ConverterScreen
@@ -74,6 +79,7 @@ import com.example.ui.settings.SettingsViewModel
 import com.example.ui.theme.CalcTheme
 import com.example.ui.theme.CalculatorTheme
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 const val ROUTE_CALCULATOR = "calculator"
 const val ROUTE_CONVERTER = "converter"
@@ -89,9 +95,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val container = (application as CalculatorApp).container
         setContent {
-            val settings by container.settingsStore.settings.collectAsStateWithLifecycle(
-                initialValue = UserSettings()
+            val loadedSettings by container.settingsStore.settings.collectAsStateWithLifecycle(
+                initialValue = null
             )
+            val settings = loadedSettings ?: UserSettings(hasSeenGestureGuide = true)
             val systemDark = isSystemInDarkTheme()
             val isDarkTheme = when (settings.theme) {
                 AppThemeMode.LIGHT -> false
@@ -119,6 +126,7 @@ class MainActivity : ComponentActivity() {
                 CalculatorAppContent(
                     container = container,
                     settings = settings,
+                    showFirstInstallGuide = loadedSettings != null && !settings.hasSeenGestureGuide,
                     isDarkTheme = isDarkTheme
                 )
             }
@@ -130,6 +138,7 @@ class MainActivity : ComponentActivity() {
 fun CalculatorAppContent(
     container: com.example.di.AppContainer,
     settings: UserSettings,
+    showFirstInstallGuide: Boolean = false,
     isDarkTheme: Boolean
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -212,10 +221,50 @@ fun CalculatorAppContent(
     }
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(isDarkTheme, isPickerSheetOpen, showFirstInstallGuide) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val pointerId = down.id
+                    val startPos = down.position
+                    var prevPos = startPos
+                    var totalDx = 0f
+                    var totalDy = 0f
+                    var consumedVertical = 0f
+
+                    while (true) {
+                        val event = awaitPointerEvent(pass = PointerEventPass.Final)
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if (!change.pressed) break
+                        val stepDx = change.position.x - prevPos.x
+                        val stepDy = change.position.y - prevPos.y
+                        prevPos = change.position
+                        totalDx += stepDx
+                        totalDy += stepDy
+                        if (change.isConsumed) {
+                            consumedVertical += abs(stepDy)
+                        }
+                    }
+
+                    val minSwipeUpPx = 56.dp.toPx()
+                    val startedNearTopOrBottomEdge =
+                        startPos.y >= size.height - 96.dp.toPx() || startPos.y <= 96.dp.toPx()
+                    val mostlyUnconsumed = consumedVertical < abs(totalDy) * 0.45f
+                    if (!isPickerSheetOpen &&
+                        !showFirstInstallGuide &&
+                        totalDy < -minSwipeUpPx &&
+                        abs(totalDy) > abs(totalDx) * 1.4f &&
+                        (mostlyUnconsumed || startedNearTopOrBottomEdge)
+                    ) {
+                        toggleTheme()
+                    }
+                }
+            }
     ) {
         SilkGlassBackdrop()
         val useRail = maxWidth >= 600.dp
+        val compactBottomBar = maxHeight < 460.dp
 
         if (useRail) {
             Row(modifier = Modifier.fillMaxSize()) {
@@ -238,8 +287,6 @@ fun CalculatorAppContent(
                         historyViewModel = historyViewModel,
                         settingsViewModel = settingsViewModel,
                         settings = settings,
-                        isDarkTheme = isDarkTheme,
-                        onToggleTheme = ::toggleTheme,
                         bottomBarClearance = 0.dp,
                         onNavigateToTab = ::navigateToTab,
                         onSheetVisibilityChange = { isPickerSheetOpen = it }
@@ -260,8 +307,6 @@ fun CalculatorAppContent(
                         historyViewModel = historyViewModel,
                         settingsViewModel = settingsViewModel,
                         settings = settings,
-                        isDarkTheme = isDarkTheme,
-                        onToggleTheme = ::toggleTheme,
                         bottomBarClearance = 0.dp,
                         onNavigateToTab = ::navigateToTab,
                         onSheetVisibilityChange = { isPickerSheetOpen = it }
@@ -270,11 +315,22 @@ fun CalculatorAppContent(
                 if (showMainBar) {
                     BottomTabBar(
                         currentTab = activeTab,
-                        onSelectTab = ::navigateToTab
+                        onSelectTab = ::navigateToTab,
+                        compactHeight = compactBottomBar
                     )
                 }
             }
         }
+    }
+
+    if (showFirstInstallGuide) {
+        GestureGuideDialog(
+            onDismiss = {
+                coroutineScope.launch {
+                    container.settingsStore.setGestureGuideSeen(true)
+                }
+            }
+        )
     }
 }
 
@@ -286,8 +342,6 @@ private fun AppNavHost(
     historyViewModel: HistoryViewModel,
     settingsViewModel: SettingsViewModel,
     settings: UserSettings,
-    isDarkTheme: Boolean,
-    onToggleTheme: () -> Unit,
     bottomBarClearance: Dp,
     onNavigateToTab: (MainTab) -> Unit,
     onSheetVisibilityChange: (Boolean) -> Unit
@@ -301,16 +355,12 @@ private fun AppNavHost(
             CalculatorScreen(
                 viewModel = calculatorViewModel,
                 settings = settings,
-                isDarkTheme = isDarkTheme,
-                onToggleTheme = onToggleTheme,
                 bottomBarClearance = bottomBarClearance
             )
         }
         composable(ROUTE_CONVERTER) {
             ConverterScreen(
                 viewModel = converterViewModel,
-                isDarkTheme = isDarkTheme,
-                onToggleTheme = onToggleTheme,
                 bottomBarClearance = bottomBarClearance,
                 onBack = { onNavigateToTab(MainTab.CALCULATOR) },
                 onOpenRates = { navController.navigate(ROUTE_RATES) },

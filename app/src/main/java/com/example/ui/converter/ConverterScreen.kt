@@ -17,6 +17,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,9 +49,7 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
@@ -70,7 +69,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +76,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -111,13 +108,10 @@ import com.example.ui.components.sleekPillButton
 import com.example.ui.theme.CalcTheme
 import com.example.ui.theme.PopupSurfaceTheme
 import com.example.ui.theme.asPopup
-import kotlinx.coroutines.launch
 
 @Composable
 fun ConverterScreen(
     viewModel: ConverterViewModel,
-    isDarkTheme: Boolean,
-    onToggleTheme: () -> Unit,
     onBack: () -> Unit,
     onOpenRates: () -> Unit,
     onSheetVisibilityChange: (Boolean) -> Unit = {},
@@ -127,7 +121,6 @@ fun ConverterScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = CalcTheme.colors
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var pickingFromUnit by remember { mutableStateOf<Boolean?>(null) }
@@ -150,12 +143,21 @@ fun ConverterScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .statusBarsPadding()
     ) {
+        val availWidth = maxWidth
+        val availHeight = maxHeight
+        val horizontalPad = when {
+            availWidth < 330.dp -> 12.dp
+            availWidth < 370.dp -> 16.dp
+            else -> 20.dp
+        }
+        val isNarrow = availWidth < 360.dp
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -166,8 +168,8 @@ fun ConverterScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 20.dp),
+                    .height(52.dp)
+                    .padding(horizontal = horizontalPad),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -184,24 +186,23 @@ fun ConverterScreen(
                         stringResource(R.string.currency_title)
                     },
                     style = CalcTheme.typography.screenTitle,
-                    color = colors.textPrimary
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
                 )
-                if (state.activeTab == ConverterTab.UNIT) {
-                    CircularIconButton(
-                        icon = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = stringResource(
-                            if (isDarkTheme) R.string.cd_toggle_light_mode else R.string.cd_toggle_dark_mode
-                        ),
-                        onClick = onToggleTheme,
-                        testTag = "converter_theme_toggle_button"
-                    )
-                } else {
+                if (state.activeTab == ConverterTab.CURRENCY) {
                     CircularIconButton(
                         icon = Icons.Outlined.BarChart,
                         contentDescription = stringResource(R.string.cd_rates),
                         onClick = onOpenRates,
                         testTag = "converter_rates_button"
                     )
+                } else {
+                    Spacer(modifier = Modifier.size(44.dp))
                 }
             }
 
@@ -217,13 +218,16 @@ fun ConverterScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                    .padding(horizontal = horizontalPad, vertical = 6.dp),
                 testTagPrefix = "converter_segment"
             )
 
             if (state.activeTab == ConverterTab.UNIT) {
                 UnitConverterContent(
                     state = state,
+                    horizontalPad = horizontalPad,
+                    isNarrow = isNarrow,
+                    availHeight = availHeight,
                     bottomBarClearance = bottomBarClearance,
                     onSelectCategory = { viewModel.selectUnitCategory(it) },
                     onInputChange = { viewModel.onUnitInputChange(it) },
@@ -231,20 +235,15 @@ fun ConverterScreen(
                     onPickToUnit = { pickingFromUnit = false },
                     onSelectEquivUnit = { viewModel.selectToUnitById(it) },
                     onSwap = { viewModel.swapUnits() },
-                    onCopyLine = { line ->
-                        if (copyLine(context, line)) {
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
-                            }
-                        }
-                    },
+                    onCopyLine = { line -> copyLine(context, line) },
                     modifier = Modifier.weight(1f)
                 )
             } else {
                 CurrencyConverterContent(
                     state = state,
                     viewModel = viewModel,
+                    horizontalPad = horizontalPad,
+                    isNarrow = isNarrow,
                     bottomBarClearance = bottomBarClearance,
                     onInputChange = { viewModel.onCurrencyInputChange(it) },
                     onPickFromCurrency = { pickingFromCurrency = true },
@@ -254,11 +253,8 @@ fun ConverterScreen(
                     onSelectPopularTo = { viewModel.selectToCurrency(it) },
                     onSelectPopularFrom = { viewModel.selectFromCurrency(it) },
                     onCopyResult = {
-                        if (state.currencyOutput.isNotEmpty() && copyLine(context, state.currencyOutput)) {
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(context.getString(R.string.copied_toast))
-                            }
+                        if (state.currencyOutput.isNotEmpty()) {
+                            copyLine(context, state.currencyOutput)
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -306,6 +302,9 @@ fun ConverterScreen(
 @Composable
 private fun UnitConverterContent(
     state: ConverterUiState,
+    horizontalPad: Dp,
+    isNarrow: Boolean,
+    availHeight: Dp,
     bottomBarClearance: Dp,
     onSelectCategory: (UnitCategory) -> Unit,
     onInputChange: (String) -> Unit,
@@ -318,12 +317,13 @@ private fun UnitConverterContent(
 ) {
     val colors = CalcTheme.colors
     val scrollState = rememberScrollState()
+    val equivMaxHeight = if (availHeight < 680.dp) 294.dp else 342.dp
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scrollState)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = horizontalPad),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Spacer(modifier = Modifier.height(2.dp))
@@ -353,6 +353,7 @@ private fun UnitConverterContent(
                     label = stringResource(R.string.label_from),
                     value = state.unitInput,
                     editable = true,
+                    isNarrow = isNarrow,
                     onValueChange = onInputChange,
                     inputTestTag = "unit_from_input",
                     pickerContent = {
@@ -368,8 +369,9 @@ private fun UnitConverterContent(
                     label = stringResource(R.string.label_to),
                     value = state.unitOutput,
                     editable = false,
+                    isNarrow = isNarrow,
                     onValueChange = {},
-                    onCopyValue = if (state.unitOutput.isNotEmpty()) {
+                    onCopyValue = if (state.unitInput.isNotBlank() && state.unitOutput.isNotEmpty()) {
                         { onCopyLine(state.unitOutput) }
                     } else null,
                     inputTestTag = "unit_to_output",
@@ -403,7 +405,7 @@ private fun UnitConverterContent(
             }
         }
 
-        // All Conversions List Card (5 visible rows, remaining scroll smoothly inside container)
+        // All Conversions List Card (6-7 visible rows, remaining scroll smoothly inside container)
         Text(
             text = stringResource(R.string.all_conversions),
             style = CalcTheme.typography.sectionHeader.copy(fontWeight = FontWeight.SemiBold),
@@ -419,7 +421,7 @@ private fun UnitConverterContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 244.dp)
+                .heightIn(max = equivMaxHeight)
                 .sleekGlassCard(RoundedCornerShape(22.dp))
                 .testTag("equiv_list_container")
         ) {
@@ -457,7 +459,7 @@ private fun UnitConverterContent(
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,
                                 contentDescription = stringResource(R.string.cd_copy),
-                                tint = colors.textSecondary,
+                                tint = colors.copyButtonIcon,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -482,6 +484,8 @@ private fun UnitConverterContent(
 private fun CurrencyConverterContent(
     state: ConverterUiState,
     viewModel: ConverterViewModel,
+    horizontalPad: Dp,
+    isNarrow: Boolean,
     bottomBarClearance: Dp,
     onInputChange: (String) -> Unit,
     onPickFromCurrency: () -> Unit,
@@ -514,7 +518,7 @@ private fun CurrencyConverterContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scrollState)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = horizontalPad),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Spacer(modifier = Modifier.height(2.dp))
@@ -523,7 +527,7 @@ private fun CurrencyConverterContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(84.dp)
+                .defaultMinSize(minHeight = 76.dp)
                 .sleekGlassCard(RoundedCornerShape(22.dp))
                 .clickable(onClick = onPickToCurrency)
                 .padding(14.dp),
@@ -531,30 +535,35 @@ private fun CurrencyConverterContent(
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(if (isNarrow) 46.dp else 54.dp)
                     .sleekPillButton(RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "$ €",
-                    style = CalcTheme.typography.keyLabelSmall.copy(fontSize = 21.sp),
+                    style = CalcTheme.typography.keyLabelSmall.copy(fontSize = if (isNarrow) 18.sp else 21.sp),
                     color = colors.textPrimary
                 )
             }
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.segment_currency_converter),
                     style = CalcTheme.typography.rowTitle.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.textPrimary
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.currency_converter_subtitle),
                     style = CalcTheme.typography.caption,
-                    color = colors.textSecondary
+                    color = colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Row(
                 modifier = Modifier
                     .sleekPillButton(CircleShape)
@@ -586,6 +595,7 @@ private fun CurrencyConverterContent(
                     },
                     value = state.currencyInput,
                     editable = true,
+                    isNarrow = isNarrow,
                     onValueChange = onInputChange,
                     inputTestTag = "currency_from_input",
                     pickerContent = {
@@ -603,8 +613,9 @@ private fun CurrencyConverterContent(
                     },
                     value = state.currencyOutput,
                     editable = false,
+                    isNarrow = isNarrow,
                     onValueChange = {},
-                    onCopyValue = if (state.currencyOutput.isNotEmpty()) onCopyResult else null,
+                    onCopyValue = if (state.currencyInput.isNotBlank() && state.currencyOutput.isNotEmpty()) onCopyResult else null,
                     inputTestTag = "currency_to_output",
                     pickerContent = {
                         CurrencyPillButton(
@@ -800,18 +811,20 @@ private fun ConversionValueCard(
     label: String,
     value: String,
     editable: Boolean,
+    isNarrow: Boolean,
     onValueChange: (String) -> Unit,
     inputTestTag: String,
     onCopyValue: (() -> Unit)? = null,
     pickerContent: @Composable () -> Unit
 ) {
     val colors = CalcTheme.colors
+    val baseMaxSp = if (isNarrow) 36f else 44f
     val textStyle = when {
-        value.length > 16 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 22.sp, lineHeight = 28.sp)
-        value.length > 12 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 27.sp, lineHeight = 33.sp)
-        value.length > 8 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 32.sp, lineHeight = 38.sp)
-        value.length > 5 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 36.sp, lineHeight = 44.sp)
-        else -> CalcTheme.typography.displayMainSmall.copy(fontSize = 44.sp, lineHeight = 52.sp)
+        value.length > 16 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 20.sp, lineHeight = 26.sp)
+        value.length > 12 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 25.sp, lineHeight = 31.sp)
+        value.length > 8 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 30.sp, lineHeight = 36.sp)
+        value.length > 5 -> CalcTheme.typography.displayMainTiny.copy(fontSize = 34.sp, lineHeight = 42.sp)
+        else -> CalcTheme.typography.displayMainSmall.copy(fontSize = baseMaxSp.sp, lineHeight = (baseMaxSp * 1.18f).sp)
     }
     val outputScrollState = rememberScrollState()
     LaunchedEffect(value) {
@@ -823,9 +836,9 @@ private fun ConversionValueCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 104.dp)
+            .defaultMinSize(minHeight = 96.dp)
             .sleekGlassCard(RoundedCornerShape(22.dp))
-            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .padding(horizontal = if (isNarrow) 14.dp else 20.dp, vertical = 12.dp)
     ) {
         Text(
             text = label,
@@ -842,7 +855,7 @@ private fun ConversionValueCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Box(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                 if (editable) {
                     BasicTextField(
                         value = value,
@@ -878,7 +891,7 @@ private fun ConversionValueCard(
             if (onCopyValue != null) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(if (isNarrow) 40.dp else 46.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onCopyValue, role = Role.Button),
                     contentAlignment = Alignment.Center
@@ -886,13 +899,15 @@ private fun ConversionValueCard(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .sleekPillButton(CircleShape),
+                            .clip(CircleShape)
+                            .background(colors.copyButtonBg)
+                            .border(1.dp, colors.copyButtonBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentCopy,
                             contentDescription = stringResource(R.string.cd_copy),
-                            tint = colors.textSecondary,
+                            tint = colors.copyButtonIcon,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -913,11 +928,12 @@ private fun UnitPillButton(
     val colors = CalcTheme.colors
     Row(
         modifier = Modifier
+            .widthIn(max = 152.dp)
             .defaultMinSize(minHeight = 48.dp)
             .height(40.dp)
             .sleekPillButton(CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = 12.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -925,9 +941,11 @@ private fun UnitPillButton(
             text = label,
             style = CalcTheme.typography.rowTitle.copy(fontWeight = FontWeight.Medium),
             color = colors.textPrimary,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(4.dp))
         Icon(
             imageVector = Icons.Outlined.KeyboardArrowDown,
             contentDescription = null,
@@ -1099,11 +1117,16 @@ private fun CurrencyPickerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         PopupSurfaceTheme { colors ->
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(colors.background)
             ) {
+                val dlgPad = when {
+                    maxWidth < 330.dp -> 12.dp
+                    maxWidth < 370.dp -> 16.dp
+                    else -> 20.dp
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1111,12 +1134,12 @@ private fun CurrencyPickerDialog(
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
                         .navigationBarsPadding()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = dlgPad)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
+                            .height(52.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1128,7 +1151,13 @@ private fun CurrencyPickerDialog(
                         Text(
                             text = stringResource(R.string.currency_title),
                             style = CalcTheme.typography.screenTitle,
-                            color = colors.textPrimary
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp)
                         )
                         Box(
                             modifier = Modifier

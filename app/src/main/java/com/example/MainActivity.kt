@@ -76,7 +76,6 @@ import com.example.ui.components.BottomTabBar
 import com.example.ui.components.GestureGuideDialog
 import com.example.ui.components.MainTab
 import com.example.ui.components.SilkGlassBackdrop
-import com.example.ui.components.WetRainForegroundOverlay
 import com.example.ui.converter.ConverterScreen
 import com.example.ui.converter.ConverterViewModel
 import com.example.ui.converter.RatesScreen
@@ -263,145 +262,143 @@ fun CalculatorAppContent(
         }
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(themeNestedScroll)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    actualScrolledVerticalPx = 0f
-                    val wasSettingsAtBottomOnDown = latestSettingsAtBottom
-                    val wasHistoryAtTopOnDown = latestHistoryAtTop
-                    val routeAtDown = latestRoute
-                    val pointerId = down.id
-                    val startPos = down.position
-                    var prevPos = startPos
-                    var totalDx = 0f
-                    var totalDy = 0f
+    Box(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(themeNestedScroll)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        actualScrolledVerticalPx = 0f
+                        val wasSettingsAtBottomOnDown = latestSettingsAtBottom
+                        val wasHistoryAtTopOnDown = latestHistoryAtTop
+                        val routeAtDown = latestRoute
+                        val pointerId = down.id
+                        val startPos = down.position
+                        var prevPos = startPos
+                        var totalDx = 0f
+                        var totalDy = 0f
 
-                    while (true) {
-                        val event = awaitPointerEvent(pass = PointerEventPass.Final)
-                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                        if (!change.pressed) break
-                        totalDx += change.position.x - prevPos.x
-                        totalDy += change.position.y - prevPos.y
-                        prevPos = change.position
-                    }
+                        while (true) {
+                            val event = awaitPointerEvent(pass = PointerEventPass.Final)
+                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            if (!change.pressed) break
+                            totalDx += change.position.x - prevPos.x
+                            totalDy += change.position.y - prevPos.y
+                            prevPos = change.position
+                        }
 
-                    val minSwipePx = 48.dp.toPx()
-                    val startedNearEdge =
-                        startPos.y >= size.height - 96.dp.toPx() || startPos.y <= 96.dp.toPx()
-                    val didNotActuallyScroll = actualScrolledVerticalPx < abs(totalDy) * 0.25f
-                    val routeAllowedForThemeSwipe = when (routeAtDown) {
-                        ROUTE_CALCULATOR, ROUTE_ADVANCED -> didNotActuallyScroll || startedNearEdge
-                        ROUTE_SETTINGS -> wasSettingsAtBottomOnDown && actualScrolledVerticalPx < 8.dp.toPx()
-                        else -> false
-                    }
-                    if (!latestPickerOpen && !latestGuideOpen && abs(totalDy) > abs(totalDx) * 1.25f) {
-                        if (totalDy < -minSwipePx && routeAllowedForThemeSwipe) {
-                            val next = nextThemeFor(latestTheme, latestIsDark)
-                            coroutineScope.launch {
-                                container.settingsStore.setTheme(next)
-                            }
-                        } else if (totalDy > minSwipePx) {
-                            when (routeAtDown) {
-                                ROUTE_CALCULATOR -> if (didNotActuallyScroll) {
-                                    navController.navigate(ROUTE_HISTORY) {
-                                        launchSingleTop = true
-                                    }
+                        val minSwipePx = 48.dp.toPx()
+                        val startedNearEdge =
+                            startPos.y >= size.height - 96.dp.toPx() || startPos.y <= 96.dp.toPx()
+                        val didNotActuallyScroll = actualScrolledVerticalPx < abs(totalDy) * 0.25f
+                        val routeAllowedForThemeSwipe = when (routeAtDown) {
+                            ROUTE_CALCULATOR, ROUTE_ADVANCED -> didNotActuallyScroll || startedNearEdge
+                            ROUTE_SETTINGS -> wasSettingsAtBottomOnDown && actualScrolledVerticalPx < 8.dp.toPx()
+                            else -> false
+                        }
+                        if (!latestPickerOpen && !latestGuideOpen && abs(totalDy) > abs(totalDx) * 1.25f) {
+                            if (totalDy < -minSwipePx && routeAllowedForThemeSwipe) {
+                                val next = nextThemeFor(latestTheme, latestIsDark)
+                                coroutineScope.launch {
+                                    container.settingsStore.setTheme(next)
                                 }
-                                ROUTE_HISTORY -> if (wasHistoryAtTopOnDown && actualScrolledVerticalPx < 8.dp.toPx()) {
-                                    navController.popBackStack()
+                            } else if (totalDy > minSwipePx) {
+                                when (routeAtDown) {
+                                    ROUTE_CALCULATOR -> if (didNotActuallyScroll) {
+                                        navController.navigate(ROUTE_HISTORY) {
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                    ROUTE_HISTORY -> if (wasHistoryAtTopOnDown && actualScrolledVerticalPx < 8.dp.toPx()) {
+                                        navController.popBackStack()
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-    ) {
-        SilkGlassBackdrop()
-        val useRail = maxWidth >= 600.dp
-        val compactBottomBar = maxHeight < 460.dp
+        ) {
+            SilkGlassBackdrop()
+            val useRail = maxWidth >= 600.dp
+            val compactBottomBar = maxHeight < 460.dp
 
-        if (useRail) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                if (showMainBar) {
-                    AdaptiveNavRail(
-                        activeTab = activeTab,
-                        onSelectTab = ::navigateToTab
-                    )
+            if (useRail) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (showMainBar) {
+                        AdaptiveNavRail(
+                            activeTab = activeTab,
+                            onSelectTab = ::navigateToTab
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .then(if (showMainBar) Modifier.navigationBarsPadding() else Modifier)
+                    ) {
+                        AppNavHost(
+                            navController = navController,
+                            calculatorViewModel = calculatorViewModel,
+                            converterViewModel = converterViewModel,
+                            historyViewModel = historyViewModel,
+                            settingsViewModel = settingsViewModel,
+                            settings = settings,
+                            bottomBarClearance = 0.dp,
+                            onNavigateToTab = ::navigateToTab,
+                            onSheetVisibilityChange = { isPickerSheetOpen = it },
+                            onSettingsAtBottomChange = { isSettingsAtBottom = it },
+                            onHistoryAtTopChange = { isHistoryAtTop = it },
+                            onOpenGestureGuide = { replayGestureGuide = true }
+                        )
+                    }
                 }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .then(if (showMainBar) Modifier.navigationBarsPadding() else Modifier)
-                ) {
-                    AppNavHost(
-                        navController = navController,
-                        calculatorViewModel = calculatorViewModel,
-                        converterViewModel = converterViewModel,
-                        historyViewModel = historyViewModel,
-                        settingsViewModel = settingsViewModel,
-                        settings = settings,
-                        bottomBarClearance = 0.dp,
-                        onNavigateToTab = ::navigateToTab,
-                        onSheetVisibilityChange = { isPickerSheetOpen = it },
-                        onSettingsAtBottomChange = { isSettingsAtBottom = it },
-                        onHistoryAtTopChange = { isHistoryAtTop = it },
-                        onOpenGestureGuide = { replayGestureGuide = true }
-                    )
-                }
-            }
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    AppNavHost(
-                        navController = navController,
-                        calculatorViewModel = calculatorViewModel,
-                        converterViewModel = converterViewModel,
-                        historyViewModel = historyViewModel,
-                        settingsViewModel = settingsViewModel,
-                        settings = settings,
-                        bottomBarClearance = 0.dp,
-                        onNavigateToTab = ::navigateToTab,
-                        onSheetVisibilityChange = { isPickerSheetOpen = it },
-                        onSettingsAtBottomChange = { isSettingsAtBottom = it },
-                        onHistoryAtTopChange = { isHistoryAtTop = it },
-                        onOpenGestureGuide = { replayGestureGuide = true }
-                    )
-                }
-                if (showMainBar) {
-                    BottomTabBar(
-                        currentTab = activeTab,
-                        onSelectTab = ::navigateToTab,
-                        compactHeight = compactBottomBar
-                    )
-                }
-            }
-        }
-
-        if (settings.theme == AppThemeMode.OPTICAL_RAIN_GLASS) {
-            WetRainForegroundOverlay()
-        }
-    }
-
-    if (showGuideOverlay) {
-        GestureGuideDialog(
-            onDismiss = {
-                replayGestureGuide = false
-                if (showFirstInstallGuide) {
-                    coroutineScope.launch {
-                        container.settingsStore.setGestureGuideSeen(true)
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        AppNavHost(
+                            navController = navController,
+                            calculatorViewModel = calculatorViewModel,
+                            converterViewModel = converterViewModel,
+                            historyViewModel = historyViewModel,
+                            settingsViewModel = settingsViewModel,
+                            settings = settings,
+                            bottomBarClearance = 0.dp,
+                            onNavigateToTab = ::navigateToTab,
+                            onSheetVisibilityChange = { isPickerSheetOpen = it },
+                            onSettingsAtBottomChange = { isSettingsAtBottom = it },
+                            onHistoryAtTopChange = { isHistoryAtTop = it },
+                            onOpenGestureGuide = { replayGestureGuide = true }
+                        )
+                    }
+                    if (showMainBar) {
+                        BottomTabBar(
+                            currentTab = activeTab,
+                            onSelectTab = ::navigateToTab,
+                            compactHeight = compactBottomBar
+                        )
                     }
                 }
             }
-        )
+        }
+
+        if (showGuideOverlay) {
+            GestureGuideDialog(
+                onDismiss = {
+                    replayGestureGuide = false
+                    if (showFirstInstallGuide) {
+                        coroutineScope.launch {
+                            container.settingsStore.setGestureGuideSeen(true)
+                        }
+                    }
+                }
+            )
+        }
     }
 }
 

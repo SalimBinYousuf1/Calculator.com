@@ -65,6 +65,14 @@ object NumberFormatter {
         locale: Locale = Locale.getDefault()
     ): String {
         if (raw.isEmpty()) return localizeDigits("0", digitGrouping, locale)
+        if (raw.contains('e') || raw.contains('E')) {
+            val symbols = DecimalFormatSymbols.getInstance(locale)
+            val normalized = raw
+                .replace('E', 'e')
+                .replace('-', '−')
+                .replace('.', symbols.decimalSeparator)
+            return localizeDigits(normalized, digitGrouping, locale)
+        }
         val grouped = applyGrouping(raw, digitGrouping, locale)
         return localizeDigits(grouped, digitGrouping, locale)
     }
@@ -132,13 +140,13 @@ object NumberFormatter {
         val sign = if (value.signum() < 0) "−" else ""
         val stripped = value.abs().stripTrailingZerosPreserveZero()
         val absStr = stripped.unscaledValue().toString()
-        val exp = (absStr.length - 1) - stripped.scale()
+        val exp = (absStr.length - 1).toLong() - stripped.scale().toLong()
         val mantissa = if (absStr.length == 1) {
             absStr
         } else {
             "${absStr[0]}$decSep${absStr.substring(1).trimEnd('0')}".trimEnd(decSep)
         }
-        val expSign = if (exp >= 0) "+" else ""
+        val expSign = if (exp >= 0L) "+" else ""
         return "${sign}${mantissa}e${expSign}${exp}"
     }
 

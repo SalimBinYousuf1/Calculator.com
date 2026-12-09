@@ -242,7 +242,7 @@ fun AdvancedCalculatorScreen(
         val availWidth = this@BoxWithConstraints.maxWidth
         val availHeight = this@BoxWithConstraints.maxHeight
         val isWideLandscape = availWidth >= availHeight && availWidth >= 560.dp
-        val showCopy = state.activeError == null &&
+        val showCopy = state.activeError == null && state.previewError == null &&
             (state.expressionText.isNotEmpty() || state.displayValue != "0" || state.justEvaluated)
 
         if (isWideLandscape) {
@@ -350,10 +350,11 @@ private fun AdvancedDisplayHeader(
         null -> null
     }
 
-    val mainText = when (state.activeError) {
-        CalcError.Overflow -> stringResource(R.string.error_overflow)
-        null -> state.displayValue
-        else -> stringResource(R.string.error_title)
+    val mainText = when {
+        state.activeError == CalcError.Overflow -> stringResource(R.string.error_overflow)
+        state.activeError != null -> stringResource(R.string.error_title)
+        state.previewError == CalcError.Overflow -> stringResource(R.string.error_overflow)
+        else -> state.displayValue
     }
 
     val secondaryLine = when {

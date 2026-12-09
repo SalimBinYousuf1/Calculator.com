@@ -868,7 +868,7 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun gestureGuide_showsPureUiAutomaticSwipes_withEnterButtonAndReplayFromSettings() {
+    fun gestureGuide_showsSwipeActionText_withinBounds_andReplaysFromSettings() {
         val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
         runBlocking { app.container.settingsStore.setGestureGuideSeen(false) }
 
@@ -877,18 +877,34 @@ class ExampleRobolectricTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Pure UI showcase stage and 4 step indicator dots are shown without tutorial text controls
+        // Showcase stage, swipe explanation text, and 4 step dots are displayed
         composeRule.onNodeWithTag("gesture_demo_stage", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("gesture_step_badge", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("gesture_step_title", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("Switch Themes")
+        composeRule.onNodeWithTag("gesture_step_desc", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("gesture_step_dot_0", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("gesture_step_dot_3", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("gesture_mode_try", useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithTag("gesture_guide_next", useUnmergedTree = true).assertDoesNotExist()
 
-        // Enter button closes the demo and enters the app
-        composeRule.onNodeWithTag("gesture_guide_dismiss")
-            .assertIsDisplayed()
-            .assertTextEquals("Enter")
-            .performClick()
+        // Tapping dot 1 reveals Swipe Down explanation
+        composeRule.onNodeWithTag("gesture_step_dot_1", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            runCatching {
+                composeRule.onNodeWithTag("gesture_step_title", useUnmergedTree = true)
+                    .assertTextEquals("Open & Close History")
+            }.isSuccess
+        }
+
+        // Enter button stays inside root bounds, closes demo, and enters app
+        val rootBounds = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val enterNode = composeRule.onNodeWithTag("gesture_guide_dismiss")
+        val enterBounds = enterNode.getUnclippedBoundsInRoot()
+        assertTrue("Enter left (${enterBounds.left}) must stay inside root", enterBounds.left >= rootBounds.left)
+        assertTrue("Enter right (${enterBounds.right}) must stay inside root", enterBounds.right <= rootBounds.right)
+        assertTrue("Enter bottom (${enterBounds.bottom}) must stay inside root", enterBounds.bottom <= rootBounds.bottom)
+
+        enterNode.assertIsDisplayed().assertTextEquals("Enter").performClick()
         composeRule.waitUntil(timeoutMillis = 3000) {
             composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
                 .fetchSemanticsNodes().isEmpty()
@@ -909,17 +925,89 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun opticalRainGlassTheme_showsWetForegroundOverlay() {
+    @Config(sdk = [36], qualifiers = "w320dp-h460dp")
+    fun gestureGuide_compactWindow_keepsEnterAndTextWithinMargins() {
         val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
-        ensureBasicMode()
-        composeRule.onNodeWithTag("wet_rain_foreground_overlay", useUnmergedTree = true).assertDoesNotExist()
+        runBlocking { app.container.settingsStore.setGestureGuideSeen(false) }
 
-        runBlocking { app.container.settingsStore.setTheme(AppThemeMode.OPTICAL_RAIN_GLASS) }
         composeRule.waitUntil(timeoutMillis = 3000) {
-            composeRule.onAllNodesWithTag("wet_rain_foreground_overlay", useUnmergedTree = true)
+            composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("optical_rain_glass_backdrop").assertExists()
-        composeRule.onNodeWithTag("wet_rain_foreground_overlay", useUnmergedTree = true).assertExists()
+
+        val rootBounds = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val enterBounds = composeRule.onNodeWithTag("gesture_guide_dismiss").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Enter button (${enterBounds.bottom}) must remain inside compact root bottom (${rootBounds.bottom})",
+            enterBounds.bottom <= rootBounds.bottom
+        )
+        assertTrue(
+            "Enter button left/right must remain inside compact root margins",
+            enterBounds.left >= rootBounds.left && enterBounds.right <= rootBounds.right
+        )
+        composeRule.onNodeWithTag("gesture_step_title", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("gesture_guide_dismiss").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w640dp-h360dp")
+    fun gestureGuide_landscapeWindow_keepsEnterWithinMargins() {
+        val app = ApplicationProvider.getApplicationContext<CalculatorApp>()
+        runBlocking { app.container.settingsStore.setGestureGuideSeen(false) }
+
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.onAllNodesWithTag("gesture_guide_dialog", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val rootBounds = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val enterBounds = composeRule.onNodeWithTag("gesture_guide_dismiss").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Enter button (${enterBounds.bottom}) must remain inside landscape bottom (${rootBounds.bottom})",
+            enterBounds.bottom <= rootBounds.bottom && enterBounds.right <= rootBounds.right
+        )
+        composeRule.onNodeWithTag("gesture_step_badge", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("gesture_guide_dismiss").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun largePowerAndLiveError_neverShowsOperandAsAnswer() {
+        ensureBasicMode()
+        // Division by zero live preview must show "—", never "0"
+        composeRule.onNodeWithTag("key_7").performClick()
+        composeRule.onNodeWithTag("key_div").performClick()
+        composeRule.onNodeWithTag("key_0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
+            .assertTextEquals("—")
+
+        // Switch to Scientific mode and compute 4^444 and 4^4444
+        composeRule.onNodeWithTag("key_c").performClick()
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("sci_key_4").performClick()
+        composeRule.onNodeWithTag("key_pow").performClick()
+        composeRule.onNodeWithTag("sci_key_4").performClick()
+        composeRule.onNodeWithTag("sci_key_4").performClick()
+        composeRule.onNodeWithTag("sci_key_4").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
+            .assertTextEquals("2.06365051225e+267")
+
+        // Adding another '4' -> 4^4444 computes cleanly (~e+2675), never showing "4,444"
+        composeRule.onNodeWithTag("sci_key_4").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
+            .assertTextEquals("3.58592714232e+2675")
+
+        // Adding two more '4's -> 4^444444 overflows -> shows "Overflow", never "444,444"
+        composeRule.onNodeWithTag("sci_key_4").performClick()
+        composeRule.onNodeWithTag("sci_key_4").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calculator_display_text", useUnmergedTree = true)
+            .assertTextEquals("Overflow")
     }
 }

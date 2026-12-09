@@ -40,7 +40,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.data.prefs.AppThemeMode
 import com.example.data.prefs.DisplayStyle
 import com.example.ui.theme.CalcTheme
 
@@ -73,7 +72,6 @@ fun CalcKey(
     val typography = CalcTheme.typography
     val displayStyle = CalcTheme.displayStyle
     val isNeumorphic = CalcTheme.isNeumorphic
-    val isRainGlass = CalcTheme.themeMode == AppThemeMode.OPTICAL_RAIN_GLASS && !CalcTheme.isPopupSurface
     val reduceMotion = isReduceMotionEnabled()
     val haptic = LocalHapticFeedback.current
 
@@ -196,34 +194,6 @@ fun CalcKey(
                     ),
                     size = Size(size.width, size.height * 0.40f)
                 )
-                if (isRainGlass) {
-                    // Wet rainwater drip streaks & pooled lower meniscus so colors look washed away downward
-                    val bleedColor = if (isOperator) Color(0x4D58B0FF) else Color(0x36A8D5FF)
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.55f to Color.Transparent,
-                            1.0f to bleedColor
-                        ),
-                        size = size
-                    )
-                    val streakXs = floatArrayOf(0.24f, 0.62f, 0.81f)
-                    streakXs.forEachIndexed { idx, fx ->
-                        val sx = size.width * fx
-                        val topY = size.height * (0.08f + idx * 0.06f)
-                        val botY = size.height * (0.74f + idx * 0.07f).coerceAtMost(0.92f)
-                        drawLine(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color(0x38DCF0FF), Color(0x52EBF6FF)),
-                                startY = topY,
-                                endY = botY
-                            ),
-                            start = androidx.compose.ui.geometry.Offset(sx, topY),
-                            end = androidx.compose.ui.geometry.Offset(sx, botY),
-                            strokeWidth = 1.6.dp.toPx()
-                        )
-                    }
-                }
             }
             .border(0.95.dp, borderBrush, shape)
     }
@@ -270,17 +240,7 @@ fun CalcKey(
         } else {
             Text(
                 text = label,
-                style = if (isRainGlass) {
-                    textStyle.copy(
-                        shadow = androidx.compose.ui.graphics.Shadow(
-                            color = textColor.copy(alpha = 0.28f),
-                            offset = androidx.compose.ui.geometry.Offset(0f, 4f),
-                            blurRadius = 8f
-                        )
-                    )
-                } else {
-                    textStyle
-                },
+                style = textStyle,
                 color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Clip

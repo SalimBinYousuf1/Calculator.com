@@ -27,6 +27,7 @@ class CalcException(val error: CalcError) : RuntimeException(error.code)
 object BigDecimalMath {
     val MC_34 = MathContext(34, RoundingMode.HALF_EVEN)
     val MC_40 = MathContext(40, RoundingMode.HALF_EVEN)
+    private val MC_50 = MathContext(50, RoundingMode.HALF_EVEN)
 
     val PI_40 = BigDecimal("3.1415926535897932384626433832795028841972")
     val E_40 = BigDecimal("2.7182818284590452353602874713526624977572")
@@ -43,10 +44,15 @@ object BigDecimalMath {
     private val DEG_90 = BigDecimal("90")
 
     private val LN2_40 = BigDecimal("0.6931471805599453094172321214581765680755")
+    private val LN2_50 = BigDecimal("0.69314718055994530941723212145817656807550013436026")
     private val LN10_40 = BigDecimal("2.3025850929940456840179914546843642076011")
+    private val LN10_50 = BigDecimal("2.30258509299404568401799145468436420760110148862877")
 
-    val MAX_MAGNITUDE = BigDecimal("1e308")
-    val MIN_MAGNITUDE = BigDecimal("1e-308")
+    const val MAX_EXPONENT = 100_000
+    val MAX_MAGNITUDE: BigDecimal = BigDecimal.ONE.movePointRight(MAX_EXPONENT)
+    val MIN_MAGNITUDE: BigDecimal = BigDecimal.ONE.movePointLeft(MAX_EXPONENT)
+    private val BELOW_MIN_MAGNITUDE: BigDecimal = BigDecimal.ONE.movePointLeft(MAX_EXPONENT + 1)
+    private val MAX_LN_EXP = BigDecimal("230260")
     private val ZERO_TOLERANCE = BigDecimal("1e-32")
 
     data class RangeResult(
@@ -122,7 +128,7 @@ object BigDecimalMath {
         val eps = BigDecimal("1e-39")
         for (i in 0 until 80) {
             val next = guess.add(x.divide(guess, MC_40), MC_40).multiply(HALF, MC_40)
-            if (next.subtract(guess, MC_40).abs() <= eps.multiply(next.abs().max(BigDecimal.ONE), MC_40)) {
+            if (next.subtract(guess, MC_40).abs() <= eps.multiply(next.abs(), MC_40)) {
                 return next
             }
             guess = next
@@ -145,13 +151,13 @@ object BigDecimalMath {
             BigDecimal.valueOf(Math.cbrt(d))
         } else {
             val scaleAdj = ((x.precision() - x.scale()) / 3)
-            BigDecimal.ONE.movePointRight(scaleAdj).max(BigDecimal.ONE)
+            BigDecimal.ONE.movePointRight(scaleAdj)
         }
         val eps = BigDecimal("1e-39")
         for (i in 0 until 80) {
             val g2 = guess.multiply(guess, MC_40)
             val next = TWO.multiply(guess, MC_40).add(x.divide(g2, MC_40), MC_40).divide(THREE, MC_40)
-            if (next.subtract(guess, MC_40).abs() <= eps.multiply(next.abs().max(BigDecimal.ONE), MC_40)) {
+            if (next.subtract(guess, MC_40).abs() <= eps.multiply(next.abs(), MC_40)) {
                 return next
             }
             guess = next
@@ -161,9 +167,9 @@ object BigDecimalMath {
 
     fun exp(x: BigDecimal): BigDecimal {
         if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ONE
-        if (x > BigDecimal("710")) throw CalcException(CalcError.Overflow)
-        if (x < BigDecimal("-710")) {
-            return BigDecimal("1e-309")
+        if (x > MAX_LN_EXP) throw CalcException(CalcError.Overflow)
+        if (x < MAX_LN_EXP.negate()) {
+            return BELOW_MIN_MAGNITUDE
         }
         val res = exp40(x)
         if (res.abs() > MAX_MAGNITUDE) throw CalcException(CalcError.Overflow)
@@ -172,9 +178,9 @@ object BigDecimalMath {
 
     internal fun exp40(x: BigDecimal): BigDecimal {
         if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ONE
-        // Reduce x = k * ln(2) + r where |r| <= ln(2)/2
-        val k = x.divide(LN2_40, 0, RoundingMode.HALF_EVEN).toInt()
-        val r = x.subtract(LN2_40.multiply(BigDecimal.valueOf(k.toLong()), MC_40), MC_40)
+        // Reduce x = k * ln(2) + r where |r| <= ln(2)/2 using 50-digit ln(2) for high-magnitude inputs
+        val k = x.divide(LN2_50, 0, RoundingMode.HALF_EVEN).toInt()
+        val r = x.subtract(LN2_50.multiply(BigDecimal.valueOf(k.toLong()), MC_50), MC_50).round(MC_40)
 
         var sum = BigDecimal.ONE
         var term = BigDecimal.ONE
@@ -185,12 +191,26 @@ object BigDecimalMath {
             if (term.abs() < eps) break
         }
 
-        val scaleFactor = if (k >= 0) {
-            BigDecimal(BigInteger.ONE.shiftLeft(k))
-        } else {
-            BigDecimal.ONE.divide(BigDecimal(BigInteger.ONE.shiftLeft(-k)), MC_40)
-        }
+        val scaleFactor = pow2Int40(k)
         return sum.multiply(scaleFactor, MC_40)
+    }
+
+    private fun pow2Int40(exp: Int): BigDecimal {
+        if (exp == 0) return BigDecimal.ONE
+        val neg = exp < 0
+        var n = if (neg) -exp.toLong() else exp.toLong()
+        var base = TWO
+        var res = BigDecimal.ONE
+        while (n > 0) {
+            if ((n and 1L) == 1L) {
+                res = res.multiply(base, MC_40)
+            }
+            n = n shr 1
+            if (n > 0) {
+                base = base.multiply(base, MC_40)
+            }
+        }
+        return if (neg) BigDecimal.ONE.divide(res, MC_40) else res
     }
 
     fun ln(x: BigDecimal): BigDecimal {
@@ -231,12 +251,12 @@ object BigDecimalMath {
         }
         var result = sum.multiply(TWO, MC_40)
         if (pow2 != 0) {
-            result = result.add(LN2_40.multiply(BigDecimal.valueOf(pow2.toLong()), MC_40), MC_40)
+            result = result.add(LN2_50.multiply(BigDecimal.valueOf(pow2.toLong()), MC_50), MC_50)
         }
         if (pow10 != 0) {
-            result = result.add(LN10_40.multiply(BigDecimal.valueOf(pow10.toLong()), MC_40), MC_40)
+            result = result.add(LN10_50.multiply(BigDecimal.valueOf(pow10.toLong()), MC_50), MC_50)
         }
-        return result
+        return result.round(MC_40)
     }
 
     fun log10(x: BigDecimal): BigDecimal {
@@ -263,6 +283,10 @@ object BigDecimalMath {
 
         val strippedExp = exponent.stripTrailingZeros()
         if (strippedExp.scale() <= 0) {
+            if (base.compareTo(BigDecimal.ONE.negate()) == 0) {
+                val isOdd = strippedExp.toBigIntegerExact().abs().testBit(0)
+                return if (isOdd) BigDecimal.ONE.negate() else BigDecimal.ONE
+            }
             // Integer exponent
             val intExp = try {
                 strippedExp.intValueExact()
@@ -274,10 +298,10 @@ object BigDecimalMath {
                     throw CalcException(CalcError.Overflow)
                 }
                 if (base.abs() > BigDecimal.ONE && strippedExp < BigDecimal.ZERO) {
-                    return BigDecimal("1e-309")
+                    return BELOW_MIN_MAGNITUDE
                 }
                 if (base.abs() < BigDecimal.ONE && strippedExp > BigDecimal.ZERO) {
-                    return BigDecimal("1e-309")
+                    return BELOW_MIN_MAGNITUDE
                 }
                 throw CalcException(CalcError.Overflow)
             }
@@ -288,8 +312,8 @@ object BigDecimalMath {
             throw CalcException(CalcError.NotARealNumber)
         }
         val product = exponent.multiply(ln40(base), MC_40)
-        if (product > BigDecimal("710")) throw CalcException(CalcError.Overflow)
-        if (product < BigDecimal("-710")) return BigDecimal("1e-309")
+        if (product > MAX_LN_EXP) throw CalcException(CalcError.Overflow)
+        if (product < MAX_LN_EXP.negate()) return BELOW_MIN_MAGNITUDE
         val res = exp40(product)
         if (res.abs() > MAX_MAGNITUDE) throw CalcException(CalcError.Overflow)
         return res.round(MC_34).stripTrailingZerosPreserveZero()
@@ -300,21 +324,30 @@ object BigDecimalMath {
         val neg = exp < 0
         var n = if (neg) -exp.toLong() else exp.toLong()
         var b = base
+        val baseGteOne = base.abs() >= BigDecimal.ONE
         var res = BigDecimal.ONE
         while (n > 0) {
             if ((n and 1L) == 1L) {
                 res = res.multiply(b, MC_40)
-                if (res.abs() > BigDecimal("1e620")) {
+                if (baseGteOne && res.abs() > MAX_MAGNITUDE) {
                     if (!neg) throw CalcException(CalcError.Overflow)
-                    return BigDecimal("1e-309")
+                    return BELOW_MIN_MAGNITUDE
+                }
+                if (!baseGteOne && res.abs() < MIN_MAGNITUDE) {
+                    if (!neg) return BELOW_MIN_MAGNITUDE
+                    throw CalcException(CalcError.Overflow)
                 }
             }
             n = n shr 1
             if (n > 0) {
                 b = b.multiply(b, MC_40)
-                if (b.abs() > BigDecimal("1e620")) {
+                if (baseGteOne && b.abs() > MAX_MAGNITUDE) {
                     if (!neg) throw CalcException(CalcError.Overflow)
-                    return BigDecimal("1e-309")
+                    return BELOW_MIN_MAGNITUDE
+                }
+                if (!baseGteOne && b.abs() < MIN_MAGNITUDE) {
+                    if (!neg) return BELOW_MIN_MAGNITUDE
+                    throw CalcException(CalcError.Overflow)
                 }
             }
         }
@@ -398,6 +431,7 @@ object BigDecimalMath {
     fun exp2(x: BigDecimal): BigDecimal = pow(TWO, x)
 
     fun scaleExp10(mantissa: BigDecimal, exponent: BigDecimal): BigDecimal {
+        if (mantissa.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
         val power = pow(TEN, exponent)
         return checkRange(mantissa.multiply(power, MC_40)).value
     }
@@ -555,7 +589,7 @@ object BigDecimalMath {
 
     fun sinh(x: BigDecimal): BigDecimal {
         if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
-        if (x.abs() > BigDecimal("710")) throw CalcException(CalcError.Overflow)
+        if (x.abs() > MAX_LN_EXP) throw CalcException(CalcError.Overflow)
         val res = sinh40(x)
         if (res.abs() > MAX_MAGNITUDE) throw CalcException(CalcError.Overflow)
         return res.round(MC_34).stripTrailingZerosPreserveZero()
@@ -563,7 +597,7 @@ object BigDecimalMath {
 
     fun cosh(x: BigDecimal): BigDecimal {
         if (x.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ONE
-        if (x.abs() > BigDecimal("710")) throw CalcException(CalcError.Overflow)
+        if (x.abs() > MAX_LN_EXP) throw CalcException(CalcError.Overflow)
         val res = exp40(x).add(exp40(x.negate()), MC_40).multiply(HALF, MC_40)
         if (res.abs() > MAX_MAGNITUDE) throw CalcException(CalcError.Overflow)
         return res.round(MC_34).stripTrailingZerosPreserveZero()

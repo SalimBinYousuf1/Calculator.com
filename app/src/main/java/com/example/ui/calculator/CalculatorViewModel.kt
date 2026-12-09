@@ -13,6 +13,7 @@ import com.example.core.format.NumberFormatter
 import com.example.core.math.AngleMode
 import com.example.core.math.CalcError
 import com.example.core.math.CalcException
+import com.example.core.math.stripTrailingZerosPreserveZero
 import com.example.data.prefs.CalculatorMode
 import com.example.data.prefs.SettingsStore
 import com.example.data.prefs.UserSettings
@@ -35,6 +36,7 @@ data class CalculatorUiState(
     val displayValue: String = "0",
     val expressionText: String = "",
     val activeError: CalcError? = null,
+    val previewError: CalcError? = null,
     val underflowNotice: Boolean = false,
     val historyMismatchNotice: Boolean = false,
     val errorTriggerCount: Int = 0,
@@ -147,7 +149,7 @@ class CalculatorViewModel(
             clearAllInternal()
         }
         flushCurrentNumber()
-        val rawMem = mem.stripTrailingZeros().toPlainString()
+        val rawMem = mem.toCompactLiteral()
         if (mem.signum() < 0) {
             tokens.add(CalcToken.UnaryMinus)
             tokens.add(CalcToken.Number(rawMem.removePrefix("-")))
@@ -163,7 +165,7 @@ class CalculatorViewModel(
             clearAllInternal()
         }
         flushCurrentNumber()
-        val rawAns = ans.stripTrailingZeros().toPlainString()
+        val rawAns = ans.toCompactLiteral()
         if (ans.signum() < 0) {
             tokens.add(CalcToken.UnaryMinus)
             tokens.add(CalcToken.Number(rawAns.removePrefix("-")))
@@ -253,7 +255,7 @@ class CalculatorViewModel(
             val negated = lastResult!!.negate()
             lastResult = negated
             tokens.clear()
-            currentNumber = negated.stripTrailingZeros().toPlainString()
+            currentNumber = negated.toCompactLiteral()
             _uiState.update { it.copy(justEvaluated = false) }
             refreshDisplay(triggerFade = false)
             return
@@ -301,7 +303,7 @@ class CalculatorViewModel(
         if (_uiState.value.activeError != null) return
         if (_uiState.value.justEvaluated && lastResult != null) {
             tokens.clear()
-            tokens.add(CalcToken.Number(lastResult!!.toPlainString()))
+            tokens.add(CalcToken.Number(lastResult!!.toCompactLiteral()))
             tokens.add(CalcToken.Postfix(PostfixOp.PERCENT))
             _uiState.update { it.copy(justEvaluated = false) }
             evaluateCurrentTokens()
@@ -381,7 +383,7 @@ class CalculatorViewModel(
             if (lastResult != null) {
                 val prev = lastResult!!
                 clearAllInternal()
-                tokens.add(CalcToken.Number(prev.toPlainString()))
+                tokens.add(CalcToken.Number(prev.toCompactLiteral()))
                 tokens.add(CalcToken.Operator(op))
                 refreshDisplay(triggerFade = false)
             }
@@ -390,7 +392,7 @@ class CalculatorViewModel(
         if (_uiState.value.justEvaluated && lastResult != null) {
             val prev = lastResult!!
             tokens.clear()
-            tokens.add(CalcToken.Number(prev.toPlainString()))
+            tokens.add(CalcToken.Number(prev.toCompactLiteral()))
             tokens.add(CalcToken.Operator(op))
             currentNumber = ""
             _uiState.update { it.copy(justEvaluated = false, historyMismatchNotice = false) }
@@ -455,7 +457,7 @@ class CalculatorViewModel(
             tokens.clear()
             tokens.add(CalcToken.Prefix(fn))
             tokens.add(CalcToken.OpenParen)
-            tokens.add(CalcToken.Number(prev.toPlainString()))
+            tokens.add(CalcToken.Number(prev.toCompactLiteral()))
             tokens.add(CalcToken.CloseParen)
             currentNumber = ""
             _uiState.update { it.copy(justEvaluated = false) }
@@ -472,7 +474,7 @@ class CalculatorViewModel(
         if (_uiState.value.justEvaluated && lastResult != null) {
             val prev = lastResult!!
             tokens.clear()
-            tokens.add(CalcToken.Number(prev.toPlainString()))
+            tokens.add(CalcToken.Number(prev.toCompactLiteral()))
             tokens.add(CalcToken.Postfix(op))
             currentNumber = ""
             _uiState.update { it.copy(justEvaluated = false) }
@@ -495,7 +497,7 @@ class CalculatorViewModel(
             tokens.add(CalcToken.Number("1"))
             tokens.add(CalcToken.Operator(BinaryOp.DIV))
             tokens.add(CalcToken.OpenParen)
-            tokens.add(CalcToken.Number(prev.toPlainString()))
+            tokens.add(CalcToken.Number(prev.toCompactLiteral()))
             tokens.add(CalcToken.CloseParen)
             currentNumber = ""
             _uiState.update { it.copy(justEvaluated = false) }
@@ -586,9 +588,9 @@ class CalculatorViewModel(
             when {
                 lastRepeatOp != null && lastRepeatOperand != null -> {
                     tokens.clear()
-                    tokens.add(CalcToken.Number(prev.toPlainString()))
+                    tokens.add(CalcToken.Number(prev.toCompactLiteral()))
                     tokens.add(CalcToken.Operator(lastRepeatOp!!))
-                    tokens.add(CalcToken.Number(lastRepeatOperand!!.toPlainString()))
+                    tokens.add(CalcToken.Number(lastRepeatOperand!!.toCompactLiteral()))
                     evaluateCurrentTokens()
                     return
                 }
@@ -596,14 +598,14 @@ class CalculatorViewModel(
                     tokens.clear()
                     tokens.add(CalcToken.Prefix(lastRepeatPrefix!!))
                     tokens.add(CalcToken.OpenParen)
-                    tokens.add(CalcToken.Number(prev.toPlainString()))
+                    tokens.add(CalcToken.Number(prev.toCompactLiteral()))
                     tokens.add(CalcToken.CloseParen)
                     evaluateCurrentTokens()
                     return
                 }
                 lastRepeatPostfix != null -> {
                     tokens.clear()
-                    tokens.add(CalcToken.Number(prev.toPlainString()))
+                    tokens.add(CalcToken.Number(prev.toCompactLiteral()))
                     tokens.add(CalcToken.Postfix(lastRepeatPostfix!!))
                     evaluateCurrentTokens()
                     return
@@ -652,6 +654,7 @@ class CalculatorViewModel(
                     displayValue = displayStr,
                     expressionText = exprText,
                     activeError = null,
+                    previewError = null,
                     underflowNotice = output.underflowedToZero,
                     historyMismatchNotice = !matches,
                     justEvaluated = false
@@ -663,6 +666,7 @@ class CalculatorViewModel(
                     displayValue = storedResult,
                     expressionText = exprText,
                     activeError = null,
+                    previewError = null,
                     historyMismatchNotice = true,
                     justEvaluated = false
                 )
@@ -691,6 +695,7 @@ class CalculatorViewModel(
                     displayValue = formatted,
                     expressionText = exprDisplay,
                     activeError = null,
+                    previewError = null,
                     underflowNotice = output.underflowedToZero,
                     historyMismatchNotice = false,
                     justEvaluated = true,
@@ -698,7 +703,7 @@ class CalculatorViewModel(
                 )
             }
             if (currentSettings.saveHistory) {
-                val rawResult = output.value.stripTrailingZeros().toPlainString()
+                val rawResult = output.value.toCompactLiteral()
                 viewModelScope.launch {
                     historyRepository.saveCalculation(
                         expression = exprDisplay,
@@ -754,6 +759,7 @@ class CalculatorViewModel(
         _uiState.update {
             it.copy(
                 activeError = error,
+                previewError = null,
                 underflowNotice = false,
                 historyMismatchNotice = false,
                 justEvaluated = false,
@@ -776,6 +782,7 @@ class CalculatorViewModel(
                 displayValue = NumberFormatter.formatRawEntry("0", currentSettings.digitGrouping),
                 expressionText = "",
                 activeError = null,
+                previewError = null,
                 underflowNotice = false,
                 historyMismatchNotice = false,
                 justEvaluated = false
@@ -841,6 +848,7 @@ class CalculatorViewModel(
         }
 
         var liveUnderflow = false
+        var livePreviewError: CalcError? = null
         val mainDisplay = when {
             previewTokens.isEmpty() -> {
                 NumberFormatter.formatRawEntry("0", currentSettings.digitGrouping)
@@ -870,13 +878,9 @@ class CalculatorViewModel(
                             precision = currentSettings.precision,
                             digitGrouping = currentSettings.digitGrouping
                         )
-                    } catch (_: CalcException) {
-                        if (currentNumber.isNotEmpty()) {
-                            if (currentNumber == "-") "−"
-                            else NumberFormatter.formatRawEntry(currentNumber, currentSettings.digitGrouping)
-                        } else {
-                            "—"
-                        }
+                    } catch (ex: CalcException) {
+                        livePreviewError = ex.error
+                        "—"
                     }
                 }
             }
@@ -887,9 +891,21 @@ class CalculatorViewModel(
                 displayValue = mainDisplay,
                 expressionText = exprStr,
                 memoryDisplayValue = memFormatted,
+                previewError = livePreviewError,
                 underflowNotice = liveUnderflow,
                 resultFadeTrigger = if (triggerFade) it.resultFadeTrigger + 1 else it.resultFadeTrigger
             )
+        }
+    }
+
+    private fun BigDecimal.toCompactLiteral(): String {
+        val clean = this.stripTrailingZerosPreserveZero()
+        if (clean.compareTo(BigDecimal.ZERO) == 0) return "0"
+        val abs = clean.abs()
+        return if (abs >= BigDecimal("1e15") || abs < BigDecimal("1e-6")) {
+            clean.toString().replace('E', 'e')
+        } else {
+            clean.toPlainString()
         }
     }
 

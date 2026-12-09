@@ -192,7 +192,6 @@ fun Modifier.sleekGlassCard(
                 shape = shape
             )
     }
-    val isRainGlass = CalcTheme.themeMode == AppThemeMode.OPTICAL_RAIN_GLASS
     return this
         .shadow(
             elevation = elevation,
@@ -218,32 +217,6 @@ fun Modifier.sleekGlassCard(
                 ),
                 size = Size(size.width, size.height * 0.34f)
             )
-            if (isRainGlass) {
-                // Wet downward pigment wash & rain rivulets across cards
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.60f to Color.Transparent,
-                        1.0f to Color(0x2E62ADFF)
-                    ),
-                    size = size
-                )
-                floatArrayOf(0.14f, 0.43f, 0.72f, 0.89f).forEachIndexed { i, nx ->
-                    val x = size.width * nx
-                    val topY = size.height * (0.06f + (i % 2) * 0.10f)
-                    val endY = size.height * (0.78f + (i % 2) * 0.14f)
-                    drawLine(
-                        brush = Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0x28D4ECFF), Color(0x45ECF7FF)),
-                            startY = topY,
-                            endY = endY
-                        ),
-                        start = Offset(x, topY),
-                        end = Offset(x, endY),
-                        strokeWidth = 1.4.dp.toPx()
-                    )
-                }
-            }
         }
         .border(
             width = 0.95.dp,

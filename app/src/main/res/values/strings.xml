@@ -70,6 +70,18 @@
     <string name="gesture_guide_back">Back</string>
     <string name="gesture_guide_got_it">Got it</string>
     <string name="gesture_guide_enter">Enter</string>
+    <string name="gesture_intro_up_badge">Swipe Up</string>
+    <string name="gesture_intro_up_title">Switch Themes</string>
+    <string name="gesture_intro_up_desc">Cycle all 7 themes on Calculator, Advanced, or the bottom of Settings.</string>
+    <string name="gesture_intro_down_badge">Swipe Down</string>
+    <string name="gesture_intro_down_title">Open &amp; Close History</string>
+    <string name="gesture_intro_down_desc">Open History from Basic or Scientific, then swipe down at the top to return.</string>
+    <string name="gesture_intro_left_badge">Swipe Left</string>
+    <string name="gesture_intro_left_title">Scientific Mode</string>
+    <string name="gesture_intro_left_desc">Switch between Basic Calculator and Scientific functions anytime.</string>
+    <string name="gesture_intro_right_badge">Swipe Right</string>
+    <string name="gesture_intro_right_title">Return to Basic</string>
+    <string name="gesture_intro_right_desc">Go back to Basic from Scientific, or lift, shake, or swipe right in Advanced.</string>
     <string name="setting_gesture_guide">Swipe Gesture Guide</string>
     <string name="setting_gesture_guide_value">Visual demo</string>
 

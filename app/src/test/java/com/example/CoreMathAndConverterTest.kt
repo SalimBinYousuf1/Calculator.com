@@ -90,7 +90,8 @@ class CoreMathAndConverterTest {
         assertError("tan(π ÷ 2)", CalcError.TanUndefined, AngleMode.RAD)
         assertError("171!", CalcError.FactorialDomain)
         assertError("3.5!", CalcError.FactorialDomain)
-        assertError("10 ^ 400", CalcError.Overflow)
+        assertError("10 ^ 100001", CalcError.Overflow)
+        assertError("4 ^ 444444", CalcError.Overflow)
         assertError("(2 + 3", CalcError.CheckParentheses)
         assertError("2 + 3)", CalcError.CheckParentheses)
         assertError("sin", CalcError.MissingNumber)
@@ -98,10 +99,19 @@ class CoreMathAndConverterTest {
 
     @Test
     fun underflowAndScientificNotation_pass() {
-        val underflowTokens = ExpressionEvaluator.tokenizeString("10 ^ −400")
+        val underflowTokens = ExpressionEvaluator.tokenizeString("10 ^ −100001")
         val underflowOut = ExpressionEvaluator.evaluate(underflowTokens, AngleMode.DEG)
         assertTrue(underflowOut.underflowedToZero)
         assertEquals(0, underflowOut.value.compareTo(BigDecimal.ZERO))
+
+        // High-magnitude powers & exponentials compute accurately beyond Double.MAX_VALUE
+        assertEquals("2.06365051225e+267", evalFormatted("4 ^ 444"))
+        assertEquals("2.20131364293e+310", evalFormatted("5 ^ 444"))
+        assertEquals("1e+500", evalFormatted("10 ^ 500"))
+        assertTrue(evalFormatted("4 ^ 4444").endsWith("e+2675"))
+        assertTrue(evalFormatted("e^1000").endsWith("e+434"))
+        assertEquals("1e-133", evalFormatted("∛(10 ^ −399)"))
+        assertEquals("1e-200", evalFormatted("√(10 ^ −400)"))
 
         assertEquals(
             "1.23456789012e+15",
